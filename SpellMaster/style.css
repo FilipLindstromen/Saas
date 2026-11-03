@@ -436,3 +436,8 @@ body { touch-action: manipulation; -webkit-user-select: none; user-select: none;
 @media (max-height: 520px) {
   #game .option { font-size: calc(22px * var(--scale)); }
 }
+
+/* No timer: hide the bar */
+.card.no-timer .timer { display: none; }
+.size-row + .size-row { margin-top: -8px; }
+.size-row > .label { min-width: 92px; text-align: right; }

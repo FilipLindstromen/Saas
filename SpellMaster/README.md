@@ -7,7 +7,7 @@ A spelling and vocabulary game for Swedish students. Two modes:
 - **Stavning (spelling)** in Swedish, English or Spanish. A word is shown with its tricky part missing (`A···TID`) and you pick the right spelling (`L` / `LL`). Hand-made banks in `words.js`: 121 Swedish, 108 English, 85 Spanish words.
 - **Glosor (vocabulary)** for English or Spanish. A word in that language is shown with 1–3 letters missing. After you answer, the right letters and the Swedish translation appear. Use the built-in list (`vocab.js`) or import a public exercise from glosor.eu.
 
-Scoring: 100 + up to 100 speed bonus + level bonus, times the streak multiplier (×2 at 3 in a row, ×3 at 6, ×4 at 10, ×5 at 15). 3 lives; a new level every 8 correct words, with less time per word. Missed words are listed at the end. Text size can be set on the home screen or with the Aa button during a game. Keys 1–3 answer, Enter starts, Esc quits.
+Scoring: 100 + up to 100 speed bonus + level bonus, times the streak multiplier (×2 at 3 in a row, ×3 at 6, ×4 at 10, ×5 at 15). 3 lives; a new level every 8 correct words, with less time per word. Missed words are listed at the end. Time per word can be Snabb (fast), Lugn (double time) or Ingen (no timer, no speed bonus; records are kept per setting). Text size can be set on the home screen or with the Aa button during a game. Keys 1–3 answer, Enter starts, Esc quits.
 
 ## Files
 

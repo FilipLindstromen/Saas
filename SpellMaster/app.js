@@ -23,7 +23,10 @@
     vocabLang: VOCAB_LANGS.includes(saved.vocabLang) ? saved.vocabLang : 'en',
     source: saved.source === 'glosor' ? 'glosor' : 'builtin',
     textSize: ['s', 'm', 'l', 'xl'].includes(saved.textSize) ? saved.textSize : 'm',
+    timer: ['quick', 'slow', 'off'].includes(saved.timer) ? saved.timer : 'quick',
   };
+  // Seconds per word are multiplied by this; 0 means no timer (and no speed bonus).
+  const TIMERS = { quick: { name: 'Snabb', factor: 1 }, slow: { name: 'Lugn', factor: 2 }, off: { name: 'Ingen', factor: 0 } };
   const TEXT_SIZES = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   const SIZE_NAMES = { s: 'Liten', m: 'Normal', l: 'Stor', xl: 'Störst' };
   function applyTextSize() {
@@ -36,9 +39,11 @@
   const importedList = () => store.json(glosorKey(settings.vocabLang));
   const activeLang = () => (settings.mode === 'spell' ? settings.spellLang : settings.vocabLang);
   // Spelling Swedish keeps the original key so earlier records stay.
+  // Records are kept per timer setting; "quick" keeps the original keys.
   const bestKey = () => (settings.mode === 'spell'
     ? 'spellmaster.best.' + settings.spellLang
-    : `spellmaster.best.vocab.${settings.vocabLang}.${settings.source}`);
+    : `spellmaster.best.vocab.${settings.vocabLang}.${settings.source}`) +
+    (settings.timer === 'quick' ? '' : '.' + settings.timer);
   const bestScore = () => Number(store.get(bestKey())) || 0;
 
   let s = null; // current game
@@ -83,6 +88,12 @@
         saveSettings(); renderHome();
       });
 
+    segmented('timers', Object.entries(TIMERS).map(([k, t]) => [k, t.name]), settings.timer, (v) => {
+      settings.timer = v; saveSettings(); renderHome();
+    });
+    $('how-2').textContent = settings.timer === 'off'
+      ? 'Ingen tidsgräns – ta den tid du behöver.'
+      : 'Svara snabbt för bonuspoäng.';
     segmented('sizes', Object.keys(TEXT_SIZES).map((k) => [k, 'A']), settings.textSize, (v) => {
       settings.textSize = v; applyTextSize(); saveSettings(); renderHome();
     });
@@ -255,6 +266,7 @@
       missed: [],
       level: 1,
       locked: false,
+      timer: settings.timer,
       timeLimit: G.timeForLevel(1),
       timeLeft: 0,
       lastTick: 0,
@@ -273,7 +285,7 @@
     s.current = s.queue[s.index];
     s.choices = G.shuffle(s.current.options);
     s.locked = false;
-    s.timeLimit = G.timeForLevel(s.level) + (s.mode === 'vocab' ? 2 : 0);
+    s.timeLimit = (G.timeForLevel(s.level) + (s.mode === 'vocab' ? 2 : 0)) * (TIMERS[s.timer].factor || 1);
     s.timeLeft = s.timeLimit;
     $('speak').hidden = true;
     $('translation').classList.remove('is-on');
@@ -341,8 +353,10 @@
   // ---------- Timer ----------
   function startTimer() {
     cancelAnimationFrame(raf);
-    s.lastTick = performance.now();
     const fill = $('timer');
+    $('card').classList.toggle('no-timer', s.timer === 'off');
+    if (s.timer === 'off') return;
+    s.lastTick = performance.now();
     const tick = (now) => {
       if (!s || s.locked) return;
       if (!s.paused) s.timeLeft -= (now - s.lastTick) / 1000;
@@ -388,7 +402,7 @@
     let delay;
     if (ok) {
       const multiplier = G.multiplierFor(s.streak + 1);
-      const gained = G.pointsFor({ multiplier, timeLeftFraction: s.timeLeft / s.timeLimit, level: s.level });
+      const gained = G.pointsFor({ multiplier, timeLeftFraction: s.timer === 'off' ? 0 : s.timeLeft / s.timeLimit, level: s.level });
       const prevMult = G.multiplierFor(s.streak);
       s.streak++;
       s.bestStreak = Math.max(s.bestStreak, s.streak);
@@ -403,7 +417,7 @@
       const newLevel = G.levelFor(s.correct);
       if (newLevel > s.level) {
         s.level = newLevel;
-        banner(`Nivå ${s.level}`, 'Snabbare nu');
+        banner(`Nivå ${s.level}`, s.timer === 'off' ? 'Bra jobbat' : 'Snabbare nu');
         sfx.level();
       } else if (multiplier > prevMult) {
         banner(`×${multiplier}`, 'Multiplikator');
