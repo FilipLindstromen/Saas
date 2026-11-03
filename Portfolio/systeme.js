@@ -57,22 +57,47 @@
     const guard = `${scope}{display:block;width:100%;background:transparent;text-align:left;line-height:normal}` +
       `${scope} :where(h1,h2,p,span,div,article,footer){color:inherit;font-family:inherit;text-transform:none;text-align:left;text-shadow:none;border:0;background-image:none}` +
       `${scope} img{max-width:none;border:0}`;
-    const fixes = `${scope} #portfolio{border:0;box-shadow:none}${scope} .box{cursor:default;user-select:auto}${scope} footer{display:flex}`;
+    const fixes = `${scope}{background:transparent}${scope} #portfolio{border:0;box-shadow:none}${scope} .box{cursor:default;user-select:auto}${scope} footer{display:flex}`;
     return `<!-- Folio portfolio for systeme.io: paste into a custom HTML element -->\n${FONT}\n` +
       `<style>${guard}${scopeCss(css, scope)}${fixes}</style>\n` +
       `<div id="${scopeId}">${portfolioHtml}</div>\n`;
   }
 
-  // Clean copy of the live portfolio markup without editor-only attributes.
-  function portfolioMarkup() {
-    const clone = $('portfolio').cloneNode(true);
-    clone.querySelectorAll('.box').forEach(el => {
+  // Bento grid for a subset of boxes. Project headings break the grid into sections,
+  // matching how the editor lays them out. boxes: [{html, heading}]
+  function bentoMarkup(boxes, gap) {
+    const rows = `calc((var(--bento-row) - ${gap}px) / 2)`;
+    let out = '', section = '';
+    const flush = () => { if (section) out += `<div class="grid bento-section" style="gap:${gap}px;grid-auto-rows:${rows}">${section}</div>`; section = '' };
+    for (const box of boxes) {
+      if (box.heading) { flush(); out += box.html } else section += box.html;
+    }
+    flush();
+    return `<div class="grid portfolio-grid folio-bento" style="gap:${gap}px">${out}</div>`;
+  }
+
+  function cleanBoxes(root) {
+    root.querySelectorAll('.box').forEach(el => {
       el.classList.remove('selected', 'drop-before', 'drop-after', 'dragging-box', 'image-panning');
       ['draggable', 'tabindex', 'role', 'aria-pressed', 'aria-label', 'data-id'].forEach(a => el.removeAttribute(a));
     });
-    clone.querySelectorAll('img').forEach(img => img.removeAttribute('draggable'));
-    clone.querySelectorAll('.crop-mode').forEach(el => el.classList.remove('crop-mode'));
-    return clone.outerHTML;
+    root.querySelectorAll('img').forEach(img => img.removeAttribute('draggable'));
+    root.querySelectorAll('.crop-mode').forEach(el => el.classList.remove('crop-mode'));
+    return root;
+  }
+
+  // Clean copy of the live portfolio markup without editor-only attributes.
+  const portfolioMarkup = () => cleanBoxes($('portfolio').cloneNode(true)).outerHTML;
+
+  // Only the selected boxes, in canvas order, as a bare bento grid (no title or footer).
+  function selectedMarkup() {
+    const ids = new Set(selectedBoxes().map(b => b.id));
+    const boxes = [...$('grid').querySelectorAll('.box[data-id]')].filter(el => ids.has(el.dataset.id)).map(el => {
+      const wrap = document.createElement('div');
+      wrap.append(el.cloneNode(true));
+      return { html: cleanBoxes(wrap).innerHTML, heading: el.classList.contains('project-heading') };
+    });
+    return bentoMarkup(boxes, state.gap);
   }
 
   const size = text => {
@@ -80,28 +105,43 @@
     return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
   };
 
-  globalThis.folioSysteme = { scopeCss, scopeSelector, systemeSnippet };
+  globalThis.folioSysteme = { scopeCss, scopeSelector, systemeSnippet, bentoMarkup };
 
   const button = $('systeme'), dialog = $('systemeDialog');
   if (!button || !dialog) return;
-  let code = '';
+  let code = '', css = '';
 
-  button.onclick = async () => {
+  function build() {
+    const count = selectedBoxes().length, selectedOnly = $('systemeSelected').checked && count > 0;
+    $('systemeSelectedLabel').textContent = count ? `Selected boxes only (${count})` : 'Selected boxes only (select boxes first)';
+    $('systemeSelected').disabled = !count;
+    if (!count) $('systemeWhole').checked = true;
+    code = systemeSnippet(css, selectedOnly ? selectedMarkup() : portfolioMarkup(), 'folio-' + uid().slice(0, 8));
+    $('systemeCode').value = code;
+    const bytes = new Blob([code]).size;
+    $('systemeSize').textContent = 'Code size: ' + size(code) + '.' +
+      (bytes > 1048576 ? ' Images make up most of this. If systeme.io won’t save it, use fewer or smaller images.' : '');
+    $('systemeCode').scrollTop = 0;
+  }
+
+  async function openExport(selectedOnly) {
     try {
       const response = await fetch('style.css');
       if (!response.ok) throw new Error();
+      css = await response.text();
       sizeProjectHeadlines();
-      code = systemeSnippet(await response.text(), portfolioMarkup(), 'folio-' + uid().slice(0, 8));
-      $('systemeCode').value = code;
-      const bytes = new Blob([code]).size;
-      $('systemeSize').textContent = 'Code size: ' + size(code) + '.' +
-        (bytes > 1048576 ? ' Images make up most of this. If systeme.io won’t save it, use fewer or smaller images.' : '');
+      $(selectedOnly && selectedBoxes().length ? 'systemeSelected' : 'systemeWhole').checked = true;
+      build();
       dialog.showModal();
-      $('systemeCode').scrollTop = 0;
     } catch {
       toast('Export failed. Please serve the app over HTTP and try again.');
     }
-  };
+  }
+
+  // Header button exports the whole portfolio; the Box settings button exports the selection.
+  button.onclick = () => openExport(false);
+  $('exportSelected').onclick = () => openExport(true);
+  ['systemeWhole', 'systemeSelected'].forEach(id => $(id).addEventListener('change', build));
 
   $('systemeCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(code); toast('Code copied. Paste it into a custom HTML element in systeme.io.') }
