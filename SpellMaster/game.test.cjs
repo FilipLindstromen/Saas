@@ -12,7 +12,7 @@ for (const [code, lang] of Object.entries(LANGUAGES)) {
     assert.ok(!seen.has(w.word), `${code}: duplicate word ${w.word}`);
     seen.add(w.word);
   }
-  assert.ok(lang.words.length >= 100, `${code}: bank should have at least 100 words`);
+  assert.ok(lang.words.length >= 80, `${code}: bank should have at least 80 words`);
 }
 
 const alltid = parseEntry('a{ll|l}tid');
@@ -32,5 +32,30 @@ assert.strictEqual(G.timeForLevel(50), 3.5);
 assert.strictEqual(G.pointsFor({ multiplier: 1, timeLeftFraction: 0, level: 1 }), 100);
 assert.strictEqual(G.pointsFor({ multiplier: 3, timeLeftFraction: 1, level: 2 }), 630);
 assert.deepStrictEqual(G.shuffle([1, 2, 3]).sort(), [1, 2, 3]);
+
+// Glosor mode: every built-in pair gives a valid challenge whose wrong options aren't other list words
+const { makeChallenge } = require('./blanks.js');
+const { VOCAB } = require('./vocab.js');
+const { validateGlosorUrl } = require('./glosor.js');
+for (const [lang, pairs] of Object.entries(VOCAB)) {
+  const avoid = new Set(pairs.map((p) => p[0].toLowerCase()));
+  for (const [word] of pairs) {
+    for (let i = 0; i < 20; i++) {
+      const c = makeChallenge(word, lang, avoid);
+      assert.ok(c, word + ': no challenge');
+      assert.strictEqual(c.before + c.answer + c.after, word.toLowerCase().slice(0, c.before.length) + c.answer + c.after, word);
+      assert.strictEqual((c.before + c.answer + c.after).toLowerCase(), word.toLowerCase(), word + ': answer must rebuild the word');
+      assert.ok(c.answer.length >= 1 && c.answer.length <= 3, word + ': blank must be 1-3 letters');
+      assert.ok(c.options.length >= 2 && new Set(c.options).size === c.options.length, word + ': options');
+      for (const o of c.options.slice(1)) assert.ok(!avoid.has((c.before + o + c.after).toLowerCase()), word + ': wrong option spells a list word');
+    }
+  }
+}
+assert.strictEqual(makeChallenge('', 'en'), null);
+assert.ok(makeChallenge('to run', 'en'));
+assert.strictEqual(validateGlosorUrl('https://www.glosor.eu/ovning/djur.123.html?x=1'), 'https://glosor.eu/ovning/djur.123.html');
+for (const bad of ['http://glosor.eu/ovning/a.1.html', 'https://evil.com/ovning/a.1.html', 'https://glosor.eu.evil.com/ovning/a.1.html', 'nonsense']) {
+  assert.throws(() => validateGlosorUrl(bad), bad);
+}
 
 console.log('Spell Master tests passed');

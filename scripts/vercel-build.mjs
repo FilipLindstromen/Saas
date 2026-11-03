@@ -45,6 +45,13 @@ function run(cmd, cwd = ROOT, envExtra = {}) {
   });
 }
 
+// Run TypeScript through node: committed node_modules/.bin files lack the
+// executable bit on Vercel, so "npx tsc" fails with "Permission denied".
+function tsc(args, cwd) {
+  const bin = path.join(cwd, "node_modules", "typescript", "bin", "tsc");
+  run(existsSync(bin) ? `node "${bin}" ${args}` : `npx tsc ${args}`, cwd);
+}
+
 function copyRecursive(src, dest) {
   cpSync(src, dest, { recursive: true });
 }
@@ -131,13 +138,13 @@ for (const [projectPath, basePath] of VITE_APPS) {
     ? `node "${viteBin}" build --base=${basePath}`
     : `npx vite build --base=${basePath}`;
   if (projectPath === "CopyWriter" || projectPath === "BulletGenerator") {
-    run("npx tsc -b", absPath);
+    tsc("-b", absPath);
   }
   if (projectPath === "PowerWriter/PowerWriter/client") {
-    run("npx tsc", absPath);
+    tsc("", absPath);
   }
   if (projectPath === "AutoCaptions") {
-    run("npx tsc -b", absPath);
+    tsc("-b", absPath);
   }
   run(viteCmd, absPath);
   const dist = path.join(absPath, "dist");

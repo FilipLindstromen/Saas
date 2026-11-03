@@ -350,3 +350,89 @@ body { touch-action: manipulation; -webkit-user-select: none; user-select: none;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Modes, Glosor import ---------- */
+.segmented-wide { margin-bottom: 10px; }
+.segmented-wide .segment { padding: 8px 28px; font-size: 15px; font-weight: 600; }
+.mode-blurb { font-size: 14px; color: var(--text-2); margin: 0 0 14px; min-height: 20px; max-width: 340px; }
+.btn:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+.vocab-options { width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: -8px; margin-bottom: 20px; }
+.vocab-options .segmented { margin-bottom: 12px; }
+.glosor-panel {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+.glosor-current { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--surface-2); display: flex; flex-direction: column; gap: 2px; }
+.glosor-current strong { font-size: 16px; }
+.glosor-current span:last-child { font-size: 13px; color: var(--text-2); }
+.glosor-row { display: flex; gap: 8px; margin-top: 6px; }
+.glosor-panel input, .glosor-panel select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* stops iOS zooming in */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.glosor-panel select { margin: 6px 0 14px; }
+.btn-small { height: 44px; padding: 0 16px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
+.btn-small:disabled { opacity: 0.5; }
+.glosor-hint { font-size: 13px; color: var(--text-2); margin: 8px 0 0; }
+.glosor-status { font-size: 13px; color: var(--green); margin: 6px 0 0; min-height: 0; }
+.glosor-status:empty { display: none; }
+.glosor-status.is-error { color: var(--red); }
+.glosor-preview { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--surface-2); }
+.glosor-title { font-weight: 600; margin: 0 0 8px; }
+.glosor-preview table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 12px; }
+.glosor-preview td { padding: 6px 0; border-bottom: 1px solid var(--surface-2); width: 50%; }
+.glosor-preview .btn { height: 48px; }
+
+/* ---------- Card extras ---------- */
+#game .card { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; }
+.card-lang { font-size: 13px; font-weight: 600; color: var(--text-2); letter-spacing: 0.02em; }
+.word.is-long { font-size: clamp(26px, 8.5vw, 44px); }
+.translation {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-2);
+  min-height: 30px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--spring);
+}
+.translation.is-on { opacity: 1; transform: none; color: var(--text); }
+
+/* Word flows as text so phrases only wrap at spaces, never around the blank. */
+#game .word { display: block; max-width: 100%; }
+#game .word > span { white-space: pre-wrap; }
+#game .word .slot { white-space: nowrap; vertical-align: baseline; }
+
+/* ---------- Text size (home screen picker or the in-game Aa button) ---------- */
+:root { --scale: 1; }
+.size-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 20px; }
+.size-row .segmented { margin: 0; }
+.segmented-sizes .segment { width: 44px; padding: 5px 0; font-weight: 700; line-height: 22px; }
+.hud-left { display: flex; gap: 8px; }
+.size-btn { font-size: 13px; font-weight: 700; letter-spacing: -0.02em; }
+
+#game .word { font-size: calc(clamp(32px, 11vw, 56px) * var(--scale)); overflow-wrap: anywhere; }
+#game .word.is-long { font-size: calc(clamp(24px, 8vw, 42px) * var(--scale)); }
+#game .option { font-size: calc(clamp(24px, 7.5vw, 34px) * var(--scale)); line-height: 1.1; padding: 0 6px; overflow-wrap: anywhere; }
+#game .options[style*="--cols: 3"] .option { font-size: calc(clamp(22px, 6.5vw, 30px) * var(--scale)); }
+#game .translation { font-size: calc(22px * var(--scale)); min-height: calc(30px * var(--scale)); text-align: center; }
+#game .card-lang { font-size: calc(13px * var(--scale)); }
+@media (max-height: 520px) {
+  #game .option { font-size: calc(22px * var(--scale)); }
+}

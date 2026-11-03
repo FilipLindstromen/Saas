@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="description" content="Spell Master – ett snabbt stavningsspel på svenska." />
+  <meta name="description" content="Spell Master – ett snabbt stavnings- och glosspel på svenska, engelska och spanska." />
   <title>Spell Master</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="style.css" />
@@ -21,7 +21,40 @@
         <h1 id="home-title">Spell Master</h1>
         <p class="tagline">Stava rätt. Snabbt.</p>
 
+        <div class="segmented segmented-wide" role="radiogroup" aria-label="Läge" id="modes"></div>
+        <p class="mode-blurb" id="mode-blurb"></p>
         <div class="segmented" role="radiogroup" aria-label="Språk" id="languages"></div>
+
+        <div class="vocab-options" id="vocab-options" hidden>
+          <div class="segmented" role="radiogroup" aria-label="Ordlista" id="sources"></div>
+          <div class="glosor-panel" id="glosor-panel" hidden>
+            <div id="glosor-current"></div>
+            <form class="glosor-form" id="glosor-form">
+              <label class="label" for="glosor-url">Länk till övning</label>
+              <div class="glosor-row">
+                <input id="glosor-url" type="url" inputmode="url" autocomplete="off" placeholder="https://glosor.eu/ovning/…" required />
+                <button class="btn-small" id="glosor-fetch" type="submit">Hämta</button>
+              </div>
+              <p class="glosor-hint" id="glosor-hint"></p>
+              <p class="glosor-status" id="glosor-status" role="status"></p>
+            </form>
+            <div class="glosor-preview" id="glosor-preview" hidden>
+              <p class="glosor-title" id="glosor-title"></p>
+              <table><tbody id="glosor-rows"></tbody></table>
+              <label class="label" for="glosor-col" id="glosor-col-label"></label>
+              <select id="glosor-col">
+                <option value="first">Första kolumnen</option>
+                <option value="second">Andra kolumnen</option>
+              </select>
+              <button class="btn btn-primary" id="glosor-use" type="button"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="size-row">
+          <span class="label">Textstorlek</span>
+          <div class="segmented segmented-sizes" role="radiogroup" aria-label="Textstorlek" id="sizes"></div>
+        </div>
 
         <div class="best-card">
           <div>
@@ -29,7 +62,7 @@
             <span class="best-value" id="best">0</span>
           </div>
           <div>
-            <span class="label">Ord i banken</span>
+            <span class="label" id="bank-label">Ord i banken</span>
             <span class="best-value" id="bank-size">0</span>
           </div>
         </div>
@@ -37,7 +70,7 @@
         <button class="btn btn-primary" id="play">Spela</button>
 
         <ul class="how">
-          <li><span class="how-dot">1</span>Välj rätt stavning för den saknade delen.</li>
+          <li><span class="how-dot">1</span><span id="how-1">Välj rätt stavning för den saknade delen.</span></li>
           <li><span class="how-dot">2</span>Svara snabbt för bonuspoäng.</li>
           <li><span class="how-dot">3</span>Rätt i rad höjer multiplikatorn – upp till ×5.</li>
         </ul>
@@ -47,9 +80,12 @@
     <!-- Game -->
     <section class="screen" id="game" aria-label="Spel">
       <header class="hud">
-        <button class="icon-btn" id="quit" aria-label="Avsluta">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-        </button>
+        <div class="hud-left">
+          <button class="icon-btn" id="quit" aria-label="Avsluta">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn size-btn" id="size-btn" aria-label="Ändra textstorlek">Aa</button>
+        </div>
         <div class="hud-score">
           <span class="score" id="score">0</span>
           <span class="mult" id="mult">×1</span>
@@ -64,7 +100,9 @@
 
       <div class="card" id="card">
         <div class="timer"><div class="timer-fill" id="timer"></div></div>
+        <div class="card-lang" id="card-lang"></div>
         <div class="word" id="word" aria-live="polite"></div>
+        <div class="translation" id="translation" aria-live="polite"></div>
         <button class="speak" id="speak" aria-label="Lyssna på ordet" hidden>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
@@ -103,6 +141,9 @@
   </main>
 
   <script src="words.js"></script>
+  <script src="vocab.js"></script>
+  <script src="blanks.js"></script>
+  <script src="glosor.js"></script>
   <script src="game.js"></script>
   <script src="app.js"></script>
 </body>
