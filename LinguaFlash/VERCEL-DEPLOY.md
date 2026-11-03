@@ -15,7 +15,7 @@ npx --yes vercel@latest --cwd .deploy/linguaflash --prod --scope filiplindstrome
 
 If asked to sign in, run `npx --yes vercel@latest login` and approve the browser authorization. The `.deploy/linguaflash/.vercel` directory remembers the project link locally. On another computer, link the package to the existing `linguaflash` project before deploying.
 
-The package includes only LinguaFlash, its public assets, the shared browser API-key utility, and the Glosor import function. No environment variables are required for basic practice or Glosor import. Pexels is optional and configured inside the app.
+The package includes only LinguaFlash, its public assets, the shared browser API-key utility, and the Glosor import and Pexels search functions. No environment variables are required for basic practice or Glosor import. Optional Pexels image backgrounds use a sensitive, server-only `PEXELS_API_KEY` environment variable in this Vercel project. The key is not included in the frontend bundle.
 
 Automatic Git deployments are disabled for this standalone project: the repository-root `vercel.json` builds the entire SaaS hub, which is a different deployment. Deploy with the commands above.
 

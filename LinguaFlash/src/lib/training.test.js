@@ -25,10 +25,12 @@ test('all exercise combinations preserve languages, repetitions, and quiz placem
     const stream = buildTokenStream(pairs, options);
     for (const pair of pairs) {
       const own = stream.filter(token => token.pairIndex === pair.originalIndex);
-      assert.equal(own.filter(token => token.type === 'gap').length, options.recallGap ? options.repeatPairs ? 10 : 1 : 0);
+      assert.equal(own.filter(token => token.type === 'gap').length, options.recallGap ? options.repeatPairs ? 20 : 2 : 0);
       assert.equal(own.filter(token => token.isPairEnd).length, options.repeatPairs ? 10 : 1);
       if (options.repeatPairs) {
-        const ordered = options.swedishFirst ? [pair.sv, pair.en] : [pair.en, pair.sv];
+        const sv = options.phraseChunks ? chunkWords(pair.svWords) : pair.svWords;
+        const en = options.phraseChunks ? chunkWords(pair.enWords) : pair.enWords;
+        const ordered = options.swedishFirst ? [...sv, ...en] : [...en, ...sv];
         assert.deepEqual(own.filter(token => token.lang).map(token => token.text), Array.from({ length: 10 }, () => ordered).flat());
       }
     }
@@ -41,35 +43,48 @@ test('all exercise combinations preserve languages, repetitions, and quiz placem
   }
 });
 
-test('Swedish-last puts the recall gap after English and resets ordering for every pair', () => {
-  const stream = buildTokenStream(pairs, { swedishFirst: false, recallGap: true, repeatPairs: true });
-  for (let i = 0; i < stream.length; i += 3) {
+test('Swedish-last pauses after both languages on every repetition', () => {
+  const stream = buildTokenStream(pairs.slice(1), { swedishFirst: false, recallGap: true, repeatPairs: true });
+  for (let i = 0; i < stream.length; i += 4) {
     assert.equal(stream[i].lang, 'en');
     assert.equal(stream[i + 1].type, 'gap');
     assert.equal(stream[i + 2].lang, 'sv');
     assert.equal(stream[i + 2].isLangSwitch, true);
     assert.equal(stream[i + 2].isPairEnd, true);
+    assert.equal(stream[i + 3].type, 'gap');
   }
 });
 
-test('recall blanks follow Swedish and precede English without changing their order', () => {
+test('recall blanks follow each language, including the final translation', () => {
   const stream = buildTokenStream(pairs, { recallGap: true });
   stream.forEach((token, i) => {
     if (token.type !== 'gap') return;
-    assert.equal(stream[i - 1].lang, 'sv');
-    assert.equal(stream[i + 1].lang, 'en');
+    assert.ok(['sv', 'en'].includes(stream[i - 1].lang));
+    if (stream[i + 1]) assert.equal(stream[i + 1].lang, stream[i - 1].lang === 'sv' ? 'en' : 'sv');
     assert.equal(getDurationMs(token, 600), 600);
   });
+  assert.equal(stream.at(-1).type, 'gap');
 });
 
 test('acceleration reduces each repeat duration and resets at the next pair', () => {
   const stream = buildTokenStream(pairs, { repeatPairs: true, accelerate: true });
   for (const pair of pairs) {
-    const own = stream.filter(token => token.pairIndex === pair.originalIndex && token.lang === 'sv');
+    const own = stream.filter(token => token.pairIndex === pair.originalIndex && token.lang === 'sv' && token.wordIndexInPair === 0);
     assert.equal(own[0].speedFactor, 1);
     for (let i = 1; i < own.length; i++) assert.ok(getDurationMs(own[i], 300) < getDurationMs(own[i - 1], 300));
   }
   assert.ok(buildTokenStream(pairs, { accelerate: true }).every(token => token.speedFactor === 1));
+});
+
+test('repeating a sentence stays word-by-word unless phrase chunks are enabled', () => {
+  const { pairs: sentence } = parseText('jag går i skolan - I walk in the morning');
+  const words = buildTokenStream(sentence, { repeatPairs: true });
+  assert.equal(words.length, 90);
+  assert.ok(words.every(token => !token.text.includes(' ')));
+  assert.deepEqual(words.filter(token => token.repetition === 0).map(token => token.text), ['jag', 'går', 'i', 'skolan', 'I', 'walk', 'in', 'the', 'morning']);
+  const chunks = buildTokenStream(sentence, { repeatPairs: true, phraseChunks: true });
+  assert.deepEqual(chunks.filter(token => token.repetition === 0 && token.lang === 'en').map(token => token.text), ['I walk', 'in the morning']);
+  assert.equal(chunks.filter(token => token.isPairEnd).length, 10);
 });
 
 test('phrase chunks retain every word and respect punctuation and size', () => {

@@ -78,8 +78,8 @@ export function buildTokenStream(pairs, options = {}) {
 
   pairs.forEach((pair, arrayIndex) => {
     const pairIndex = pair.originalIndex ?? arrayIndex;
-    const svUnits = options.repeatPairs ? [pair.sv] : options.phraseChunks ? chunkWords(pair.svWords) : pair.svWords;
-    const enUnits = options.repeatPairs ? [pair.en] : options.phraseChunks ? chunkWords(pair.enWords) : pair.enWords;
+    const svUnits = options.phraseChunks ? chunkWords(pair.svWords) : pair.svWords;
+    const enUnits = options.phraseChunks ? chunkWords(pair.enWords) : pair.enWords;
     const firstLang = options.swedishFirst === false ? 'en' : 'sv';
     const secondLang = firstLang === 'sv' ? 'en' : 'sv';
     const firstUnits = firstLang === 'sv' ? svUnits : enUnits;
@@ -114,6 +114,10 @@ export function buildTokenStream(pairs, options = {}) {
         position++;
       }
       secondUnits.forEach(word => pushWord(word, secondLang));
+      if (options.recallGap) {
+        tokens.push({ type: 'gap', pairIndex, wordIndexInPair: position, durationMs: 600 });
+        position++;
+      }
     }
   });
 

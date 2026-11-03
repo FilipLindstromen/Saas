@@ -11,7 +11,20 @@ export function getOrpIndex(word) {
 }
 
 export function splitAtOrp(word) {
-  const idx = getOrpIndex(word);
+  let idx = getOrpIndex(word);
+  // A phrase must anchor on a visible character, never an intervening space
+  // or leading punctuation such as the inverted Spanish question mark.
+  if (!/[\p{L}\p{N}]/u.test(word[idx] || '')) {
+    let nearest = -1;
+    let distance = Infinity;
+    for (let i = 0; i < word.length; i++) {
+      if (/[\p{L}\p{N}]/u.test(word[i]) && Math.abs(i - idx) < distance) {
+        nearest = i;
+        distance = Math.abs(i - idx);
+      }
+    }
+    if (nearest >= 0) idx = nearest;
+  }
   return {
     pre: word.slice(0, idx),
     focus: word.slice(idx, idx + 1),

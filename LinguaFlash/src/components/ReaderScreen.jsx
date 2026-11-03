@@ -31,8 +31,16 @@ export default function ReaderScreen({
   training,
   separator,
   language,
+  photos = {},
+  fontSize,
+  setFontSize,
+  setTraining,
+  speechProvider,
+  setSpeechProvider,
 }) {
   const { pairs } = useMemo(() => parseText(rawText, separator), [rawText, separator]);
+  const [speechError, setSpeechError] = useState('');
+  useEffect(() => { setSpeechError(''); }, [training?.speech, speechProvider]);
   const tokens = useMemo(() => {
     if (mixed) return buildMixedTokenStream(pairs, sessionMinutes ? sessionMinutes * TOKENS_PER_MINUTE_CEILING : null, training);
     if (!sessionMinutes) return buildTokenStream(pairs, training);
@@ -49,7 +57,10 @@ export default function ReaderScreen({
   // being flashed as its own big word, so English gets the screen time.
   const hintDisabled = training?.recallGap || training?.repeatPairs || training?.swedishFirst === false;
   const showHint = svHint && !hintDisabled;
-  const player = useRSVPPlayer(tokens, wpm, showHint ? 'sv' : null);
+  const player = useRSVPPlayer(tokens, wpm, showHint ? 'sv' : null, {
+    speechEnabled: training?.speech && !speechError, speechProvider, language, onSpeechError: setSpeechError,
+  });
+  useEffect(() => { player.play(); }, []);
   const token = player.currentToken;
   const hint = showHint && token && token.lang === 'en' ? token.svText : null;
 
@@ -114,12 +125,15 @@ export default function ReaderScreen({
 
   return (
     <div className="reader-screen">
+      {speechError && <p className="speech-status" role="alert">{speechError} Practice continues silently.</p>}
       {token?.type === 'quiz' && !countdown.expired ? (
         <MixedQuestion key={player.index} pairs={pairs} pairIndex={token.pairIndex} language={language}
           accentColor={getPairIdentityColor(token.pairIndex)} tinted={colorMode === 'colorBg'}
           isPlaying={player.isPlaying} onComplete={player.advance} />
       ) : (
         <WordDisplay token={token?.type === 'quiz' ? null : token} focusColor={focusColor} language={language}
+          fontSize={fontSize}
+          photo={training?.imageBackground && token ? photos[token.pairIndex] : null}
           bgColor={bgColor} hint={hint} colorHint={colorMode === 'word'} />
       )}
 
@@ -139,6 +153,13 @@ export default function ReaderScreen({
       )}
 
       <Controls
+        speechProvider={speechProvider}
+        onSpeechProviderChange={setSpeechProvider}
+        training={training}
+        onTrainingChange={next => { player.pause(); countdown.reset(); setTraining(next); }}
+        fontSize={fontSize}
+        onFontSizeChange={setFontSize}
+        language={language}
         isPlaying={player.isPlaying}
         onPlayPause={player.isPlaying ? player.pause : player.play}
         onRestart={handleRestart}

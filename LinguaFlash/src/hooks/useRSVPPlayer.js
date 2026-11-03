@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { speakWord } from '../lib/speech.js';
 
 // Pacing: a base duration from WPM, stretched a bit for longer words and
 // with extra breathing room at language switches / pair boundaries so a
@@ -18,7 +19,7 @@ export function getDurationMs(token, wpm) {
 // `skipLang` passes over every token of one language (e.g. Swedish while it is
 // shown as a small hint instead), so it can be toggled mid-play without
 // rebuilding the stream or losing the current position.
-export function useRSVPPlayer(tokens, wpm, skipLang = null) {
+export function useRSVPPlayer(tokens, wpm, skipLang = null, { speechEnabled = false, speechProvider = 'browser', language = 'en', onSpeechError } = {}) {
   const [rawIndex, setRawIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const timerRef = useRef(null);
@@ -46,12 +47,15 @@ export function useRSVPPlayer(tokens, wpm, skipLang = null) {
     }
     if (token.type === 'quiz') return undefined;
 
-    timerRef.current = setTimeout(() => {
-      setRawIndex(index + 1);
-    }, getDurationMs(token, wpm));
-
-    return clearTimer;
-  }, [index, isPlaying, tokens, wpm]);
+    const controller = new AbortController();
+    const pacing = new Promise(resolve => { timerRef.current = setTimeout(resolve, getDurationMs(token, wpm)); });
+    const speech = speechEnabled && token.lang === 'en'
+      ? speakWord(token.text, language, speechProvider, controller.signal).catch(error => {
+        if (!controller.signal.aborted) onSpeechError?.(error.message || 'Speech is unavailable.');
+      }) : Promise.resolve();
+    Promise.all([pacing, speech]).then(() => { if (!controller.signal.aborted) setRawIndex(index + 1); });
+    return () => { controller.abort(); clearTimer(); };
+  }, [index, isPlaying, tokens, wpm, speechEnabled, speechProvider, language, onSpeechError]);
 
   // Reset playback whenever the underlying text changes.
   useEffect(() => {

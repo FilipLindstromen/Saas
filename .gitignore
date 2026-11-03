@@ -7,6 +7,7 @@ out/
 build/
 dist/
 deploy/
+.deploy/
 
 # Env and secrets (never commit real keys)
 .env

@@ -24,14 +24,16 @@ if (existsSync(path.join(root, 'LinguaFlash', 'public'))) {
 mkdirSync(path.join(output, 'shared'), { recursive: true });
 copy(path.join(root, 'shared', 'apiKeys.js'), path.join(output, 'shared', 'apiKeys.js'));
 mkdirSync(path.join(output, 'api'), { recursive: true });
-copy(path.join(root, 'api', 'glosor.mjs'), path.join(output, 'api', 'glosor.mjs'));
+for (const endpoint of ['glosor.mjs', 'pexels.mjs', 'speech.mjs']) {
+  copy(path.join(root, 'api', endpoint), path.join(output, 'api', endpoint));
+}
 writeFileSync(path.join(output, 'package.json'), JSON.stringify({ name: 'linguaflash-deployment', private: true }, null, 2));
 writeFileSync(path.join(output, 'vercel.json'), JSON.stringify({
   framework: null,
   installCommand: 'npm --prefix LinguaFlash ci',
   buildCommand: 'npm --prefix LinguaFlash run build',
   outputDirectory: 'LinguaFlash/dist',
-  functions: { 'api/glosor.mjs': { maxDuration: 30 } },
+  functions: { 'api/glosor.mjs': { maxDuration: 30 }, 'api/pexels.mjs': { maxDuration: 30 }, 'api/speech.mjs': { maxDuration: 30 } },
 }, null, 2));
-writeFileSync(path.join(output, '.vercelignore'), '**/node_modules\n**/.env*\n**/*.test.js\n');
+writeFileSync(path.join(output, '.vercelignore'), '**/node_modules\n**/.env*\n**/*.test.js\n**/*.test.mjs\n');
 console.log(`Standalone LinguaFlash deployment prepared at ${output}`);
