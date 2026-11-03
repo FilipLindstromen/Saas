@@ -44,6 +44,7 @@ jobs:
           cp -r conversation-generator deploy/
           cp -r VSLWriter deploy/
           cp -r Portfolio deploy/
+          cp -r SpellMaster deploy/
           cp -r docs/ContentGenerator deploy/
 
       - name: Add BrainDump landing page

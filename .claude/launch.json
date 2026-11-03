@@ -102,6 +102,14 @@
         "Portfolio/server.cjs"
       ],
       "port": 4173
+    },
+    {
+      "name": "SpellMaster",
+      "runtimeExecutable": "C:\\nvm4w\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "SpellMaster/server.cjs"
+      ],
+      "port": 4181
     }
   ]
 }

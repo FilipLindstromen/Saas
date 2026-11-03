@@ -74,6 +74,14 @@ window.SAAS_APPS_CATALOG = [
     ],
   },
   {
+    id: 'learning',
+    title: 'Learning & Games',
+    description: 'Practice through play',
+    apps: [
+      { name: 'Spell Master', href: 'https://spellmaster-three.vercel.app/', icon: 'spell-master.svg' },
+    ],
+  },
+  {
     id: 'experiments',
     title: 'Experiments',
     description: 'Side projects and demos',

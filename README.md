@@ -25,6 +25,7 @@ See **[VERCEL-DEPLOY.md](./VERCEL-DEPLOY.md)** for step-by-step setup (root proj
 | SketchGen | `/SketchGen` | Draw a sketch, generate a styled illustration with AI |
 | CopyLearner | `/CopyLearner` | Swipeable micro-lessons generated from your own uploaded content, with spaced repetition |
 | LinguaFlash | `/LinguaFlash` | RSVP speed-reading app for Swedish/English vocabulary; exportable to iOS via Capacitor |
+| Spell Master | `/SpellMaster` | Swedish spelling game: pick the right spelling for the missing letters, with scoring, streak multiplier and levels |
 | Power Writer | `/PowerWriter/PowerWriter/client` | Writing assistant |
 | Video Recorder | `/VIdeoRecorder` | Video recording tool |
 | Reel Recorder | `/ReelRecorder` | Reel/short-form video recorder |

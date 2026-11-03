@@ -1,0 +1,10 @@
+{
+  "name": "spell-master",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Swedish spelling game",
+  "scripts": {
+    "dev": "node server.cjs",
+    "test": "node game.test.cjs"
+  }
+}
