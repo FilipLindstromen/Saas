@@ -1,0 +1,1 @@
+{"name":"folio-studio","private":true,"type":"module","dependencies":{"@vercel/blob":"^2.3.0","saas-apps":"file:.."},"overrides":{"zod":"^4.6.7"}}
