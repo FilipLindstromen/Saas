@@ -58,4 +58,35 @@ for (const bad of ['http://glosor.eu/ovning/a.1.html', 'https://evil.com/ovning/
   assert.throws(() => validateGlosorUrl(bad), bad);
 }
 
+
+// Word pairs (Flash, Flerval, Mix, Bento)
+const P = require('./pairs.js');
+const own = P.parseOwnList('hus - house\n# comment\nbil\tcar\njag bor i ett hus - I live in a house\nbroken line\n');
+assert.deepStrictEqual(own.pairs, [['house', 'hus'], ['car', 'bil'], ['I live in a house', 'jag bor i ett hus']]);
+assert.strictEqual(own.skipped, 1);
+const pairs = P.toPairs(own.pairs);
+assert.strictEqual(pairs[2].isSentence, true);
+assert.strictEqual(pairs[0].sv, 'hus');
+const stream = P.buildTokenStream(pairs.slice(0, 2));
+assert.deepStrictEqual(stream.map((t) => t.text), ['hus', 'house', 'bil', 'car']);
+assert.ok(stream[1].isLangSwitch && stream[1].isPairEnd);
+assert.deepStrictEqual(P.buildTokenStream(pairs.slice(0, 1), { swedishFirst: false }).map((t) => t.lang), ['en', 'sv']);
+assert.strictEqual(P.buildTokenStream(pairs.slice(0, 1), { repeatPairs: true }).length, 20);
+const mixed = P.buildMixedTokenStream(pairs);
+assert.strictEqual(mixed.filter((t) => t.type === 'quiz').length, 1);
+assert.ok(P.buildTimedTokenStream(pairs, 50).length >= 50);
+assert.deepStrictEqual(P.splitAtOrp('house'), { pre: 'h', focus: 'o', post: 'use' });
+assert.strictEqual(P.splitAtOrp('¿qué').focus, 'q');
+assert.ok(P.durationMs(stream[0], 300) > 0);
+assert.strictEqual(P.bentoPoints(0), 1000);
+assert.strictEqual(P.bentoPoints(20000), 100);
+assert.strictEqual(P.bentoPoints(0, 1), 100);
+const round = P.createBentoRound(8);
+assert.strictEqual(round.board.length, 6);
+const after = P.advanceBento(round, false, 8);
+assert.strictEqual(after.correct, 1);
+assert.notStrictEqual(after.target, round.target);
+assert.strictEqual(P.uniqueTranslations(P.toPairs([['house', 'hus'], ['House', 'villa']])).length, 1);
+assert.strictEqual(P.mutedBackground('#ffffff').length, 7);
+
 console.log('Spell Master tests passed');
