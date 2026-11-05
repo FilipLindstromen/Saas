@@ -17,6 +17,14 @@
     mix: { name: 'Mix', icon: '🔀', desc: 'Läs, sedan fråga' },
     bento: { name: 'Bento', icon: '🍱', desc: 'Matcha bildrutor' },
   };
+  const MODE_PATHS = {
+    spell: 'M5 19l3-7L19 1l4 4L12 16zM8 12l4 4M4 22h17',
+    vocab: 'M3 4h7l2 3 2-3h7v16h-7l-2 2-2-2H3zM12 7v15',
+    flash: 'M14 2L4 14h7l-1 8 10-12h-7z',
+    quiz: 'M4 4h16v16H4zM8 12l3 3 6-7',
+    mix: 'M3 6h4l10 12h4m-4-4 4 4-4 4M3 18h4L17 6h4m-4-4 4 4-4 4',
+    bento: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  };
   const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento']; // use a word list
   const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2 };
 
@@ -26,7 +34,7 @@
     json(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   };
 
-  const TRAINING = { swedishFirst: true, pairFlash: true, recallGap: false, phraseChunks: false, repeatPairs: false, accelerate: false, photos: false, speech: false };
+  const TRAINING = { swedishFirst: true, pairFlash: true, recallGap: false, phraseChunks: false, repeatPairs: true, accelerate: true, photos: false, speech: false };
   // Settings survive reloads. Old saves only had a spelling language.
   const saved = store.json('spellmaster.settings') || {};
   const settings = {
@@ -45,6 +53,8 @@
     voice: saved.voice === 'elevenlabs' ? 'elevenlabs' : 'browser',
     training: Object.fromEntries(Object.entries(TRAINING).map(([k, v]) => [k, typeof saved.training?.[k] === 'boolean' ? saved.training[k] : v])),
   };
+  settings.training.repeatPairs = true;
+  settings.training.accelerate = true;
   // Seconds per word are multiplied by this; 0 means no timer (and no speed bonus).
   const TIMERS = { quick: { name: 'Snabb', factor: 1 }, slow: { name: 'Lugn', factor: 2 }, off: { name: 'Ingen', factor: 0 } };
   const TEXT_SIZES = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
@@ -128,7 +138,12 @@
       b.setAttribute('aria-checked', String(id === settings.mode));
       b.className = 'mode' + (id === settings.mode ? ' is-on' : '');
       b.innerHTML = '<span class="mode-icon" aria-hidden="true"></span><strong></strong><small></small>';
-      b.querySelector('.mode-icon').textContent = m.icon;
+      b.dataset.mode = id;
+      b.querySelector('.mode-icon').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + MODE_PATHS[id] + '"/></svg>';
+      const badge = document.createElement('span');
+      badge.className = 'mode-badge';
+      badge.textContent = id === settings.mode ? 'VALT ✓' : String(Object.keys(MODES).indexOf(id) + 1).padStart(2, '0');
+      b.appendChild(badge);
       b.querySelector('strong').textContent = m.name;
       b.querySelector('small').textContent = m.desc;
       b.onclick = pick(() => { settings.mode = id; });
@@ -185,17 +200,18 @@
     const t = settings.training;
     const hintBlocked = hintDisabled();
     setSwitch('t-hint', settings.svHint && !hintBlocked, hintBlocked);
-    $('t-hint-note').textContent = hintBlocked ? 'Går inte ihop med paus, upprepning eller svenska sist.' : 'Svenska visas litet ovanför ordet.';
+    $('t-hint-note').textContent = 'Svenska står kvar ovanför medan översättningen blinkar.';
     setSwitch('t-speech', t.speech);
     $('speech-row').hidden = !t.speech;
     setSwitch('t-photos', t.photos);
-    for (const k of ['pairFlash', 'recallGap', 'phraseChunks', 'repeatPairs', 'accelerate']) setSwitch('t-' + k, t[k], k === 'accelerate' && !t.repeatPairs);
-    const active = ['recallGap', 'phraseChunks', 'repeatPairs'].filter((k) => t[k]).length + (t.swedishFirst ? 0 : 1);
+    for (const k of ['pairFlash', 'recallGap', 'phraseChunks']) setSwitch('t-' + k, t[k], k === 'accelerate' && !t.repeatPairs);
+    const active = ['recallGap', 'phraseChunks'].filter((k) => t[k]).length + (t.swedishFirst ? 0 : 1);
     $('more-count').textContent = active ? `· ${active} på` : '';
 
     renderGlosorPanel();
     renderOwnPanel();
 
+    $('selected-mode').textContent = MODES[mode].name;
     $('mode-blurb').textContent = BLURBS[mode]();
     const how = $('how');
     how.innerHTML = '';
@@ -225,8 +241,7 @@
   }
 
   function hintDisabled() {
-    const t = settings.training;
-    return t.recallGap || t.repeatPairs || t.swedishFirst === false;
+    return false;
   }
   function setSwitch(id, on, disabled = false) {
     const b = $(id);
@@ -236,7 +251,7 @@
   $('t-hint').onclick = pick(() => { settings.svHint = !settings.svHint; });
   $('t-speech').onclick = pick(() => { settings.training.speech = !settings.training.speech; });
   $('t-photos').onclick = pick(() => { settings.training.photos = !settings.training.photos; });
-  for (const k of ['pairFlash', 'recallGap', 'phraseChunks', 'repeatPairs', 'accelerate']) {
+  for (const k of ['pairFlash', 'recallGap', 'phraseChunks']) {
     $('t-' + k).onclick = pick(() => { settings.training[k] = !settings.training[k]; });
   }
   $('wpm').oninput = () => {
@@ -574,7 +589,7 @@
     $('streak').textContent = s.streak >= 2 ? `🔥 ${s.streak} i rad` : '';
     const lives = $('lives');
     lives.innerHTML = '';
-    for (let i = 0; i < G.LIVES; i++) {
+    for (let i = 0; i < Math.max(G.LIVES, s.lives); i++) {
       const h = document.createElement('span');
       h.className = 'heart' + (i < s.lives ? '' : ' is-lost');
       h.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.5 1.1 4.3 2.4.8-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
@@ -649,8 +664,10 @@
 
       const newLevel = G.levelFor(s.correct);
       if (newLevel > s.level) {
+        const earnedHeart = G.earnsHeart(s.mode, s.level, newLevel);
+        if (earnedHeart) s.lives++;
         s.level = newLevel;
-        banner(`Nivå ${s.level}`, s.timer === 'off' ? 'Bra jobbat' : 'Snabbare nu');
+        banner(`Nivå ${s.level}`, earnedHeart ? '+1 hjärta! Ett extra liv.' : s.timer === 'off' ? 'Bra jobbat' : 'Snabbare nu');
         sfx.level();
       } else if (multiplier > prevMult) {
         banner(`×${multiplier}`, 'Multiplikator');
@@ -718,11 +735,15 @@
   }
 
   /** Shared results screen. Saves a new record when the mode keeps one. */
-  function showResults({ score, stats, missed = [] }) {
+  function showResults({ score, stats, missed = [], practice = false }) {
     const key = bestKey();
     const isBest = Boolean(key) && score > bestScore();
     if (isBest) store.set(key, String(score));
     $('new-best').hidden = !isBest;
+    $('result-mode').textContent = MODES[settings.mode].name + ' / Rundan klar';
+    $('results-title').textContent = isBest ? 'Nytt high score!' : 'Snyggt spelat!';
+    $('result-message').textContent = isBest ? 'Du slog ditt rekord. Redo för nästa utmaning?' : 'Varje runda gör dig lite vassare. Kör en till!';
+    $('score-label').textContent = practice ? 'Ordpar lästa' : 'Din poäng';
 
     const wrap = $('stats');
     wrap.innerHTML = '';
@@ -748,9 +769,11 @@
 
     show('results');
     countUp($('final-score'), score);
+    $('again').focus();
   }
 
   function countUp(el, target) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = target.toLocaleString('sv-SE'); return; }
     const t0 = performance.now();
     const dur = Math.min(1200, 300 + target / 10);
     const step = (now) => {
@@ -763,6 +786,8 @@
   }
 
   // ---------- Wiring ----------
+  $('enter-arcade').onclick = () => { renderHome(); $('home-title').setAttribute('tabindex', '-1'); $('home-title').focus(); };
+  $('title-back').onclick = () => { show('title-screen'); $('enter-arcade').focus(); };
   $('play').onclick = start;
   $('again').onclick = start;
   $('home-btn').onclick = renderHome;
@@ -774,7 +799,9 @@
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, select, textarea')) return;
     const active = document.querySelector('.screen.is-active').id;
-    if (active === 'game' && s && !s.locked) {
+    if (active === 'title-screen' && e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('enter-arcade').click(); }
+    else if (active === 'home' && e.key === 'Escape') $('title-back').click();
+    else if (active === 'game' && s && !s.locked) {
       const n = Number(e.key);
       if (n >= 1 && n <= s.choices.length) answer(s.choices[n - 1]);
       else if (e.key === 'Escape') $('quit').click();
@@ -795,4 +822,5 @@
     cycleTextSize, hintDisabled, LANGUAGES,
   };
   renderHome();
+  show('title-screen');
 })();

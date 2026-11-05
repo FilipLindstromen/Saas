@@ -1,0 +1,37 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const { parseHTML } = require('../LinguaFlash/node_modules/linkedom');
+const { window } = parseHTML(fs.readFileSync('SpellMaster/index.html', 'utf8'));
+const saved = new Map([['spellmaster.settings', JSON.stringify({training:{repeatPairs:false,accelerate:false}})]]);
+Object.assign(window, { localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)}, matchMedia:()=>({matches:true}), requestAnimationFrame:()=>0, cancelAnimationFrame:()=>{}, performance:{now:()=>0}, setTimeout, clearTimeout, AbortController, URL, console });
+window.document.querySelectorAll('input').forEach(el => { el.focus = () => {}; });
+window.HTMLElement.prototype.focus = function(){};
+const context = vm.createContext(window);
+for (const file of ['words.js','vocab.js','blanks.js','glosor.js','game.js','pairs.js','media.js','app.js','quiz.js','flash.js','bento.js']) vm.runInContext(fs.readFileSync('SpellMaster/'+file,'utf8'),context,{filename:file});
+const $=id=>window.document.getElementById(id);
+const active=()=>window.document.querySelector('.screen.is-active').id;
+assert.equal(active(),'title-screen');
+assert.equal(window.SpellUI.settings.training.repeatPairs,true);
+assert.equal(window.SpellUI.settings.training.accelerate,true);
+assert.equal($('t-repeatPairs'),null);
+assert.equal($('t-accelerate'),null);
+assert.equal($('t-hint').disabled,false);
+$('enter-arcade').onclick();assert.equal(active(),'home');
+assert.equal($('modes').children.length,6);
+for(const button of [...$('modes').children]) {
+  button.onclick();
+  const chosen=$('modes').querySelector('[aria-checked="true"]');
+  assert.equal($('selected-mode').textContent,chosen.querySelector('strong').textContent);
+  assert.equal(chosen.querySelector('svg').getAttribute('viewBox'),'0 0 24 24');
+}
+window.SpellUI.settings.mode='spell';
+window.SpellUI.showResults({score:1200,stats:[[3,'Rätt']],missed:[{word:'alltid',note:'Öva igen'}]});
+assert.equal(active(),'results');assert.equal($('final-score').textContent,'1 200');
+assert.equal($('new-best').hidden,false);assert.equal($('review-wrap').hidden,false);
+$('home-btn').onclick();assert.equal(active(),'home');
+window.SpellUI.settings.mode='flash';
+window.SpellUI.showResults({score:10,practice:true,stats:[[300,'Ord / minut']]});
+assert.equal($('score-label').textContent,'Ordpar lästa');assert.equal($('new-best').hidden,true);
+$('home-btn').onclick();$('title-back').onclick();assert.equal(active(),'title-screen');
+console.log('Spell Master title, six mode choices, records, review and practice results passed.');

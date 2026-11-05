@@ -16,6 +16,11 @@
     return 1 + Math.floor(correct / WORDS_PER_LEVEL);
   }
 
+  // Starting at level 1, the second, fourth, etc. level-ups reach levels 3, 5, 7…
+  function earnsHeart(mode, previousLevel, nextLevel) {
+    return mode === 'vocab' && nextLevel > previousLevel && nextLevel > 1 && (nextLevel - 1) % 2 === 0;
+  }
+
   /** Seconds to answer: 8s at level 1, half a second less per level, never below 3.5s. */
   function timeForLevel(level) {
     return Math.max(3.5, 8 - (level - 1) * 0.5);
@@ -36,7 +41,7 @@
     return copy;
   }
 
-  const api = { LIVES, WORDS_PER_LEVEL, MAX_MULTIPLIER, multiplierFor, levelFor, timeForLevel, pointsFor, shuffle };
+  const api = { LIVES, WORDS_PER_LEVEL, MAX_MULTIPLIER, multiplierFor, levelFor, earnsHeart, timeForLevel, pointsFor, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpellGame = api;
 })(typeof window !== 'undefined' ? window : globalThis);

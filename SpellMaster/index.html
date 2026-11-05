@@ -14,18 +14,32 @@
 <body>
   <main class="app">
 
+    <section class="screen is-active" id="title-screen" aria-labelledby="title-heading">
+      <div class="title-top"><span class="brand-mini">SM / WORD ARCADE</span><span>SV · EN · ES</span></div>
+      <div class="title-content">
+        <p class="eyebrow">Ditt nästa high score börjar här</p>
+        <div class="letter-emblem" aria-hidden="true"><span>S</span><span>M</span><i>★</i></div>
+        <h1 id="title-heading">SPELL<br><span>MASTER</span></h1>
+        <p class="title-copy">Små ord. Stora vinster.<br>Utmana din stavning, hitta flytet och slå ditt rekord.</p>
+        <button class="btn btn-primary title-play" id="enter-arcade">Börja spela <span aria-hidden="true">→</span></button>
+        <p class="title-foot">6 spellägen · 3 språk · Din egen takt</p>
+      </div>
+      <div class="title-bottom"><span>ORD FÖR ORD. NIVÅ FÖR NIVÅ.</span><span>Tryck Enter för att börja</span></div>
+    </section>
     <!-- Home -->
-    <section class="screen is-active" id="home" aria-labelledby="home-title">
+    <section class="screen" id="home" aria-labelledby="home-title">
       <div class="home-inner">
         <div class="home-head">
-          <img class="app-icon" src="icon.svg" alt="" width="96" height="96" />
-          <h1 id="home-title">Spell Master</h1>
-          <p class="tagline">Stava rätt. Lär dig fler ord.</p>
+          <button class="menu-back" id="title-back" type="button">← Startskärm</button>
+          <p class="eyebrow">Välj din utmaning</p>
+          <h1 id="home-title">Dags att <span>levla upp.</span></h1>
+          <p class="tagline">Sex sätt att bli en mästare på ord.</p>
           <div class="mode-grid" role="radiogroup" aria-label="Läge" id="modes"></div>
           <p class="mode-blurb" id="mode-blurb"></p>
         </div>
 
         <div class="home-side">
+          <div class="loadout-heading"><span class="eyebrow">Gör dig redo</span><h2 id="selected-mode">Stavning</h2><p>Välj språk och ställ in din runda.</p></div>
           <div class="settings">
             <div class="setting">
               <span class="label">Språk</span>
@@ -99,6 +113,7 @@
             </div>
 
             <div class="toggles" data-for="flash mix">
+              <p class="glosor-hint">Varje ordpar upprepas 10 gånger och visas snabbare för varje gång. Farten återställs för nästa ordpar.</p>
               <button class="switch" type="button" role="switch" id="t-hint"><span><strong>Svenska som ledtråd</strong><small id="t-hint-note">Svenska visas litet ovanför ordet.</small></span><i></i></button>
               <button class="switch" type="button" role="switch" id="t-speech"><span><strong>Läs upp orden</strong><small>Det främmande ordet läses upp.</small></span><i></i></button>
               <div class="setting setting-sub" id="speech-row">
@@ -115,8 +130,6 @@
                 <button class="switch" type="button" role="switch" id="t-pairFlash"><span><strong>Färgblixt</strong><small>Markerar när ett nytt ordpar börjar.</small></span><i></i></button>
                 <button class="switch" type="button" role="switch" id="t-recallGap"><span><strong>Paus för att minnas</strong><small>Kort paus efter varje språk.</small></span><i></i></button>
                 <button class="switch" type="button" role="switch" id="t-phraseChunks"><span><strong>Meningar i bitar</strong><small>Visar 2–3 ord åt gången.</small></span><i></i></button>
-                <button class="switch" type="button" role="switch" id="t-repeatPairs"><span><strong>Upprepa varje par</strong><small>Varje ordpar visas tio gånger.</small></span><i></i></button>
-                <button class="switch" type="button" role="switch" id="t-accelerate"><span><strong>Öka farten</strong><small>10 % snabbare för varje upprepning.</small></span><i></i></button>
               </details>
             </div>
 
@@ -300,7 +313,11 @@
     <section class="screen" id="results" aria-labelledby="results-title">
       <div class="results-inner">
         <div class="results-head">
-          <p class="label" id="results-title">Poäng</p>
+          <p class="eyebrow" id="result-mode"></p>
+          <div class="victory-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M21 9h22v17c0 11-6 18-11 18s-11-7-11-18V9Zm0 5H10v8c0 9 5 13 14 13m19-21h11v8c0 9-5 13-14 13M32 44v10m-12 2h24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h1 id="results-title">Snyggt spelat!</h1>
+          <p class="result-message" id="result-message"></p>
+          <p class="label" id="score-label">Din poäng</p>
           <div class="final-score" id="final-score">0</div>
           <div class="new-best" id="new-best" hidden>Nytt rekord</div>
         </div>
@@ -311,7 +328,7 @@
             <ul id="review"></ul>
           </div>
           <button class="btn btn-primary" id="again">Spela igen</button>
-          <button class="btn btn-plain" id="home-btn">Hem</button>
+          <button class="btn btn-plain" id="home-btn">Välj spelläge</button>
         </div>
       </div>
     </section>

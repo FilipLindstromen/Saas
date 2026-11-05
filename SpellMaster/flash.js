@@ -18,7 +18,7 @@
     last = args;
     const { pairs, photos, lang, settings } = args;
     const mixed = settings.mode === 'mix';
-    const opts = settings.training;
+    const opts = { ...settings.training, repeatPairs: true, accelerate: true };
     const minTokens = settings.session ? settings.session * TOKENS_PER_MINUTE : null;
     const tokens = mixed
       ? P.buildMixedTokenStream(pairs, minTokens, opts)
@@ -79,7 +79,10 @@
     Promise.all([pacing, speech]).then(() => {
       if (ctrl.signal.aborted || !f) return;
       f.index++;
-      schedule();
+      if (hintOn() && token.lang === 'en') {
+        $('flash-word').querySelectorAll('.pre, .focus, .post').forEach(el => { el.textContent = ''; });
+        f.timer = setTimeout(() => { if (!ctrl.signal.aborted && f?.playing) schedule(); }, Math.max(60, P.durationMs(token, f.settings.wpm) * 0.25));
+      } else schedule();
     });
   }
 
@@ -132,7 +135,7 @@
     const hint = $('flash-hint');
     if (token.type === 'gap') {
       word.querySelector('.pre').textContent = word.querySelector('.focus').textContent = word.querySelector('.post').textContent = '';
-      hint.textContent = '';
+      hint.textContent = hintOn() ? f.pairs.find(pair => (pair.originalIndex ?? f.pairs.indexOf(pair)) === pi)?.sv || '' : '';
       return;
     }
     const { pre, focus, post } = P.splitAtOrp(token.text);
@@ -276,12 +279,12 @@
     clear();
     renderDock();
     $('flash-quiz').hidden = true;
-    $('flash-done-title').textContent = timeUp ? 'Tiden är slut!' : 'Klart!';
-    $('flash-done-text').textContent = f.mixed
-      ? `${f.right} av ${f.asked} rätt på frågorna.`
-      : `Du läste ${f.pairCount} ordpar.`;
-    $('flash-done').hidden = false;
-    $('flash-again').focus();
+    UI.showResults({
+      score: f.pairCount,
+      practice: true,
+      stats: f.mixed ? [[f.pairCount, 'Ordpar lästa'], [f.right + ' / ' + f.asked, 'Rätt på frågorna']]
+        : [[f.settings.wpm, 'Ord / minut'], [f.pairs.length, 'Ordpar i listan']],
+    });
   }
 
   let errorTimer;
