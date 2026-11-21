@@ -39,7 +39,17 @@
     for (const [cat, id] of Object.entries(sel)) { const it = itemOf(cat, id); if (it) b[cat] = it; }
     return b;
   }
-  const shopUrl = (cat, item) => (cat === 'form' || !item.price ? null : item.url || `https://www.proshop.se/?s=${encodeURIComponent(item.name.replace(/\s*\(.*?\)\s*/g, ' ').trim())}`);
+  // Butiker: direktlänkar + pris från Proshop/Webhallen, annars sökningar i båda butikerna
+  const searchName = (item) => item.name.replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const storesOf = (cat, item) => {
+    if (cat === 'form' || !item.price) return [];
+    if (item.stores && item.stores.length) return item.stores.slice().sort((a, b) => a.price - b.price);
+    if (item.url && /proshop\.se\/[A-Z]/.test(item.url)) return [{ shop: 'Proshop', url: item.url }];
+    return [
+      { shop: 'Proshop', url: `https://www.proshop.se/?s=${encodeURIComponent(searchName(item))}`, search: true },
+      { shop: 'Webhallen', url: `https://www.webhallen.com/se/search?searchString=${encodeURIComponent(searchName(item))}`, search: true },
+    ];
+  };
   const priceOf = (cat, item) => (state.used ? C.usedPrice(item, catById[cat]) : item.price);
   function nextOpenCat() { return categories.find((c) => !state.sel[c.id])?.id; }
 
@@ -218,7 +228,13 @@
         <div><h3 class="bad">Mindre bra</h3><ul>${it.bad.filter((x) => x !== '—').map((g) => `<li>${esc(g)}</li>`).join('') || '<li>Inget att anmärka</li>'}</ul></div>
       </div>
       ${warns.map((w) => `<p class="ib-warn ${w.level}">⚠ ${esc(w.msg)}</p>`).join('')}
-      ${shopUrl(cat.id, it) ? `<a class="ib-shop" href="${esc(shopUrl(cat.id, it))}" target="_blank" rel="noopener">Se på Proshop ↗</a>` : ''}
+      ${storesOf(cat.id, it).length ? `<div class="ib-stores">
+        ${it.priceEstimated ? '<p class="ib-est">Uppskattat pris – varken Proshop eller Webhallen har den här just nu. Sök i butikerna:</p>' : ''}
+        ${storesOf(cat.id, it).map((st, i) => `<a class="ib-store ${i === 0 && !st.search && storesOf(cat.id, it).length > 1 ? 'is-best' : ''}" href="${esc(st.url)}" target="_blank" rel="noopener">
+          <span>${esc(st.shop)}${st.search ? ' – sök' : ''}</span>
+          <b>${st.price ? kr(st.price) : ''}${st.campaign ? ' <em>kampanj</em>' : ''}${st.stock === false ? ' <em class="oos">ej i lager</em>' : ''}</b>
+          <i aria-hidden="true">↗</i></a>`).join('')}
+      </div>` : ''}
       ${state.used && usedTips[cat.id] ? `<p class="ib-tip">💡 ${esc(usedTips[cat.id])}</p>` : ''}`;
   }
 
@@ -296,6 +312,34 @@
       <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td>${r.fps.map((f) => `<td class="fps-${tier(f)}">${f}</td>`).join('')}</tr>`).join('')}</tbody></table>
       <p class="fps-note">Höga inställningar, utan DLSS/FSR och frame generation. Grov uppskattning.</p>`;
     box.querySelector('.sb-close').addEventListener('click', () => { state.fpsClosed = true; renderFps(); });
+  }
+
+  // ---------------- Jämfört med konsoler ----------------
+  function renderConsole() {
+    const cmp = C.consoleCompare(build());
+    const box = $('console-box');
+    box.hidden = !cmp || state.consoleClosed;
+    if (box.hidden) return;
+    const x = (n) => String(n).replace('.', ',');
+    const bar = (label, pc, con) => {
+      const max = Math.max(pc, con);
+      return `<div class="cmp-bar"><span class="cmp-lbl">${label}</span>
+        <span class="cmp-track"><i class="cmp-pc" style="width:${(pc / max) * 100}%"></i></span>
+        <span class="cmp-track"><i class="cmp-con" style="width:${(con / max) * 100}%"></i></span></div>`;
+    };
+    box.innerHTML = `<button type="button" class="sb-close" aria-label="Stäng konsoljämförelsen">×</button>
+      <div class="ib-kicker">🎮 JÄMFÖRT MED KONSOLER</div>
+      <div class="cmp-legend"><span><i class="cmp-pc"></i>Din dator</span><span><i class="cmp-con"></i>Konsolen</span></div>
+      ${cmp.consoles.map((k) => {
+        const cls = k.overallX >= 1.15 ? 'up' : k.overallX >= 0.87 ? 'eq' : 'down';
+        return `<div class="cmp-row">
+          <div class="cmp-head"><b>${esc(k.name)}</b><span class="cmp-verdict ${cls}">${esc(k.verdict)} · ≈${x(k.overallX)}×</span></div>
+          ${bar('Grafik', cmp.pc.gpu, k.conGpu)}${bar('Processor', cmp.pc.cpu, k.conCpu)}
+          <div class="cmp-sub">Grafik ${x(k.gpuX)}× · processor ${x(k.cpuX)}× · konsolen kör ${esc(k.typical)}</div>
+        </div>`;
+      }).join('')}
+      <p class="fps-note">Uppskattning utifrån konsolernas hårdvara (PS5 ≈ RX 6700, Series S ≈ 40 % av Series X, Zen 2-processor). Konsolspel är ofta extra optimerade.</p>`;
+    box.querySelector('.sb-close').addEventListener('click', () => { state.consoleClosed = true; renderConsole(); });
   }
 
   // ---------------- Automatval ----------------
@@ -409,7 +453,7 @@
   // ---------------- Blueprint ----------------
   function renderBlueprint() {
     const b = build();
-    const names = Object.fromEntries(categories.map((c) => [c.id, { cat: c.name, item: b[c.id] ? b[c.id].name : 'Ej vald', url: b[c.id] ? shopUrl(c.id, b[c.id]) : null }]));
+    const names = Object.fromEntries(categories.map((c) => [c.id, { cat: c.name, item: b[c.id] ? b[c.id].name : 'Ej vald', links: b[c.id] ? storesOf(c.id, b[c.id]).map((st) => ({ shop: st.shop, url: st.url })) : [] }]));
     if (state.hover) {
       const h = itemOf(state.hover.cat, state.hover.id);
       if (h) { b[state.hover.cat] = h; names[state.hover.cat].item = h.name; }
@@ -427,7 +471,7 @@
     $('gen-btn').title = $('gen-btn').disabled ? 'Välj formfaktor och chassi först' : 'Skapa en realistisk AI-bild av bygget';
   }
 
-  function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); renderFps(); }
+  function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); renderFps(); renderConsole(); }
 
   let toastTimer;
   function toast(msg, undo) {

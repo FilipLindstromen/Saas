@@ -168,35 +168,66 @@
   }
 
   // ---- Prestanda: relativa index (RTX 5070 = 100 för GPU, Ryzen 7 9800X3D = 100 för CPU i spel) ----
-  const GPU_PERF = { igpu: 5, rtx4060: 55, rtx5060: 62, 'arc-b580': 60, rx9060xt: 70, rtx5060ti: 75, rx7800xt: 88, rtx5070: 100,
-    rx9070: 108, rx9070xt: 122, rtx5070ti: 128, rtx5080: 145, rtx5090: 205 };
-  const CPU_PERF = { 'r5-5600': 62, 'r7-5700x3d': 75, 'r5-7600': 78, 'r5-9600x': 82, 'r7-7800x3d': 92, 'r7-9800x3d': 100, 'r9-9950x': 88,
-    'i3-12100f': 55, 'i5-12400f': 62, 'i5-14600kf': 82, 'i7-14700k': 87, 'cu5-245k': 78, 'cu7-265k': 84, 'cu9-285k': 88 };
+  // ---- Prestanda (kalibrerat nov 2026) ----
+  // GPU: relativ prestanda i 1440p raster, RTX 5070 = 100 (ComputerBase grafikkortsranking okt 2026, 22 spel).
+  const GPU_PERF = { igpu: 5, rtx4060: 49, rtx5060: 58, 'arc-b580': 50, rx9060xt: 72, rtx5060ti: 75, rx7800xt: 83, rtx5070: 100,
+    rx9070: 105, rx9070xt: 119, rtx5070ti: 126, rtx5080: 141, rtx5090: 190 };
+  // CPU: relativ spelprestanda (CPU-begränsat), Ryzen 7 9800X3D = 100 (ComputerBase CPU-ranking aug 2026;
+  // 5600/5700X3D/7600/9950X/12100F/12400F interpolerade från äldre CB- och TechSpot-tester).
+  const CPU_PERF = { 'r5-5600': 54, 'r7-5700x3d': 67, 'r5-7600': 65, 'r5-9600x': 69, 'r7-7800x3d': 88, 'r7-9800x3d': 100, 'r9-9950x': 74,
+    'i3-12100f': 49, 'i5-12400f': 56, 'i5-14600kf': 73, 'i7-14700k': 78, 'cu5-245k': 71, 'cu7-265k': 73, 'cu9-285k': 76 };
 
-  // Referens-FPS med RTX 5070 + 9800X3D i 1080p, höga inställningar, utan uppskalning/frame gen.
-  // gpu = hur snabbt grafikkortet orkar, cpu = processorns tak. Upplösning skalar bara GPU-delen.
+  // Referens: RTX 5070 (gpu) och 9800X3D-tak (cpu) i 1080p, höga inställningar, utan uppskalning/frame gen/RT.
+  // res = hur GPU-delen skalar i 1440p/4K jämfört med 1080p. Källor: Notebookcheck RTX 5070-tester (Cyberpunk,
+  // BG3, Black Ops 6), Wccftech Black Ops 7, TechSpot/GN för CPU-taken; CS2/Valorant/Fortnite delvis uppskattade.
   const GAMES = [
-    { name: 'Counter-Strike 2', gpu: 480, cpu: 560 },
-    { name: 'Valorant', gpu: 720, cpu: 800 },
-    { name: 'Fortnite', gpu: 190, cpu: 280 },
-    { name: 'CoD: Warzone', gpu: 175, cpu: 230 },
-    { name: 'Cyberpunk 2077', gpu: 120, cpu: 170 },
-    { name: "Baldur's Gate 3", gpu: 140, cpu: 150 },
+    { name: 'Counter-Strike 2', gpu: 380, cpu: 600, res: [1, 0.78, 0.45] },
+    { name: 'Valorant', gpu: 650, cpu: 800, res: [1, 0.85, 0.5] },
+    { name: 'Fortnite', gpu: 200, cpu: 350, res: [1, 0.75, 0.4] },
+    { name: 'CoD: Warzone', gpu: 145, cpu: 260, res: [1, 0.72, 0.45] },
+    { name: 'Cyberpunk 2077', gpu: 185, cpu: 225, res: [1, 0.62, 0.28] },
+    { name: "Baldur's Gate 3", gpu: 195, cpu: 175, res: [1, 0.71, 0.38] },
   ];
-  const RES = [{ id: '1080p', f: 1 }, { id: '1440p', f: 0.7 }, { id: '4K', f: 0.4 }];
+  const RES = [{ id: '1080p', i: 0 }, { id: '1440p', i: 1 }, { id: '4K', i: 2 }];
+  // 8 GB VRAM i tunga spel (5060 Ti 8 vs 16 GB enligt CB, TechSpot och Tom's Hardware)
+  const VRAM8 = [0.95, 0.85, 0.6];
 
   function estimateFps(b) {
     if (!b.cpu || !b.gpu) return null;
     const g = (GPU_PERF[b.gpu.id] || 60) / 100;
     let c = (CPU_PERF[b.cpu.id] || 70) / 100;
-    if (b.ram) { if (b.ram.size < 32) c *= 0.93; if (b.ram.type === 'DDR4') c *= 0.97; }
+    if (b.ram) { if (b.ram.size < 32) c *= 0.95; if (b.ram.type === 'DDR4' && b.cpu.socket !== 'AM4') c *= 0.9; }
     if (b.cooler && b.cooler.tdpMax < b.cpu.tdp) c *= 0.9;
-    // 8 GB VRAM tappar i tunga spel på högre upplösning
-    const vramHit = (game, r) => (b.gpu.vram && b.gpu.vram <= 8 && game.gpu < 200 && r.f < 1 ? 0.85 : 1);
+    const heavy = (game) => game.gpu < 250;
     return GAMES.map((game) => ({
       name: game.name,
-      fps: RES.map((r) => Math.max(1, Math.round(Math.min(game.gpu * g * r.f * vramHit(game, r), game.cpu * c)))),
+      fps: RES.map((r) => {
+        const vram = b.gpu.vram && b.gpu.vram <= 8 && heavy(game) ? VRAM8[r.i] : 1;
+        return Math.max(1, Math.round(Math.min(game.gpu * g * game.res[r.i] * vram, game.cpu * c)));
+      }),
     }));
+  }
+
+  // ---- Jämförelse med konsoler (uppskattning) ----
+  // Samma skalor som ovan (RTX 5070 = 100, 9800X3D = 100). PS5 ≈ RX 6700 (strax under RTX 4060), Series X lite
+  // snabbare, Series S ≈ 40 % av Series X. Alla tre: 8-kärnig Zen 2 (~3,5 GHz, liten cache) ≈ nedklockad Ryzen 7 3700X.
+  const CONSOLES = [
+    { id: 'ps5', name: 'PlayStation 5', gpu: 45, cpu: 36, typical: '1440p–4K med uppskalning, oftast 30–60 fps' },
+    { id: 'xsx', name: 'Xbox Series X', gpu: 48, cpu: 37, typical: '1440p–4K med uppskalning, oftast 30–60 fps' },
+    { id: 'xss', name: 'Xbox Series S', gpu: 19, cpu: 35, typical: '1080p–1440p med uppskalning, oftast 30–60 fps' },
+  ];
+  function consoleCompare(b) {
+    if (!b.cpu || !b.gpu) return null;
+    const pcGpu = GPU_PERF[b.gpu.id] || 50, pcCpu = CPU_PERF[b.cpu.id] || 60;
+    return {
+      pc: { gpu: pcGpu, cpu: pcCpu },
+      consoles: CONSOLES.map((k) => {
+        const g = pcGpu / k.gpu, cpu = pcCpu / k.cpu;
+        const overall = Math.pow(g, 0.7) * Math.pow(cpu, 0.3);   // spel väger mest på grafiken
+        const verdict = overall >= 2.5 ? 'Mycket snabbare' : overall >= 1.6 ? 'Klart snabbare' : overall >= 1.15 ? 'Snabbare' : overall >= 0.87 ? 'Ungefär lika snabb' : 'Långsammare';
+        return { id: k.id, name: k.name, typical: k.typical, conGpu: k.gpu, conCpu: k.cpu, gpuX: Math.round(g * 10) / 10, cpuX: Math.round(cpu * 10) / 10, overallX: Math.round(overall * 10) / 10, verdict };
+      }),
+    };
   }
 
   // ---- Automatval: bästa möjliga delar inom budget ----
@@ -368,7 +399,7 @@
     return { base, options: out };
   }
 
-  const api = { issues, conflicts, conflictCats, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, swapIn, upgradeOptions, RES };
+  const api = { issues, conflicts, conflictCats, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, consoleCompare, autoFill, swapIn, upgradeOptions, RES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DC_COMPAT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -46,7 +46,7 @@ assert.strictEqual(C.estimateFps({ cpu: get('cpu', 'r5-7600') }), null);
 
 // Automatval: håller budget, ger giltigt bygge, rör inte låsta val
 const priceFn = (c, i) => i.price;
-for (const budget of [12000, 20000, 35000]) {
+for (const budget of [16000, 25000, 40000]) {
   const locked = { form: get('form', 'matx'), case: get('case', 'dc-cg380') };
   const r = C.autoFill(items, categories, locked, budget, priceFn);
   assert(r.ok, 'autofill ' + budget);

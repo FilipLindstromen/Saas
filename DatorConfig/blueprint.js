@@ -406,7 +406,7 @@
         ${active ? `<circle class="anchor-pulse" cx="${f1(a[0])}" cy="${f1(a[1])}" r="5"/>` : ''}
         <text x="${tx}" y="${f1(l.y - 8)}" text-anchor="${ta}" class="lbl-cat">${escapeXml(sel.cat.toUpperCase())}</text>
         <text x="${tx}" y="${f1(l.y + 14)}" text-anchor="${ta}" class="lbl-name">${escapeXml(name)}</text>
-        ${sel.url ? `<a class="lbl-link" href="${escapeXml(sel.url)}" target="_blank" rel="noopener"><text x="${tx}" y="${f1(l.y + 36)}" text-anchor="${ta}">${escapeXml(sel.shop || 'Proshop')} ↗</text></a>` : ''}
+        ${(sel.links || []).length ? `<text x="${tx}" y="${f1(l.y + 36)}" text-anchor="${ta}" class="lbl-links">${(side === 'L' ? sel.links.slice().reverse() : sel.links).map((lk, i) => `${i ? '<tspan class="lbl-sep"> · </tspan>' : ''}<a class="lbl-link" href="${escapeXml(lk.url)}" target="_blank" rel="noopener"><tspan>${escapeXml(lk.shop)} ↗</tspan></a>`).join('')}</text></a>` : ''}
       </g>`;
     });
 
