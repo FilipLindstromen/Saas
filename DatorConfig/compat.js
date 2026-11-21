@@ -301,7 +301,74 @@
     return { build: b, total: cost(b), ok: true };
   }
 
-  const api = { issues, conflicts, conflictCats, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, RES };
+  // ---- Uppgraderingar: vad kostar det att byta in en del, och vad mer måste bytas? ----
+  const SWAP_ORDER = ['form', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
+  // Byter in `item` i `cat` och ersätter delar som då krockar med billigaste delen som passar.
+  function swapIn(items, build, cat, item, price) {
+    const b = Object.assign({}, build, { [cat]: item });
+    const changed = [];
+    const replace = (c, ok) => {
+      const pick = items[c].slice().sort((p, q) => price(c, p) - price(c, q)).find((it) => !conflicts(c, it, b).length && (!ok || ok(it)));
+      if (!pick) return false;
+      changed.push({ cat: c, from: b[c], to: pick });
+      b[c] = pick;
+      return true;
+    };
+    for (let pass = 0; pass < 3; pass++) {
+      for (const c of SWAP_ORDER) {
+        if (c === cat || !b[c] || c === 'form') continue;
+        if (conflicts(c, b[c], b).length && !replace(c)) return null;
+      }
+    }
+    // Kylaren och nätaggregatet ska också räcka (inte bara "passa")
+    if (cat !== 'cooler' && b.cooler && b.cpu && b.cooler.tdpMax < b.cpu.tdp && !replace('cooler', (it) => it.tdpMax >= b.cpu.tdp * 1.15)) return null;
+    if (cat !== 'psu' && b.psu && (b.cpu || b.gpu) && b.psu.watt < recommendedWatt(b) && !replace('psu', (it) => it.watt >= recommendedWatt(b))) return null;
+    if (issues(b).some((i) => i.level === 'error')) return null;
+    const buy = price(cat, item) + changed.reduce((s, x) => s + price(x.cat, x.to), 0);
+    return { build: b, changed, buy };
+  }
+
+  const avgFps = (b, r) => { const f = estimateFps(b); return f ? Math.round(f.reduce((s, g) => s + g.fps[r], 0) / f.length) : 0; };
+
+  // Rangordnade uppgraderingar för de viktigaste kategorierna. `price` = aktuellt pris (nytt/begagnat).
+  function upgradeOptions(items, build, price, limit = 5) {
+    const out = {};
+    const base = { fps1080: avgFps(build, 0), fps1440: avgFps(build, 1) };
+    for (const cat of ['gpu', 'cpu', 'ram', 'storage', 'cooler', 'psu']) {
+      const cur = build[cat];
+      const list = [];
+      for (const it of items[cat]) {
+        if (cur && it.id === cur.id) continue;
+        if (cat === 'ram' && cur && !(it.size > cur.size || (it.size === cur.size && it.speed > cur.speed))) continue;
+        if (cat === 'storage' && cur && !(it.size > cur.size || it.gen > cur.gen || (cur.kind === 'SATA' && it.kind === 'NVMe'))) continue;
+        if (cat === 'cooler' && cur && !(it.tdpMax > cur.tdpMax)) continue;
+        if (cat === 'psu' && cur && !(it.watt > cur.watt || /Gold|Platinum|Titanium/.test(it.rating) && /Bronze/.test(cur.rating))) continue;
+        const s = swapIn(items, build, cat, it, price);
+        if (!s) continue;
+        const f1080 = avgFps(s.build, 0), f1440 = avgFps(s.build, 1);
+        list.push({
+          cat, name: it.name, price: price(cat, it), buy: s.buy,
+          alsoReplace: s.changed.map((x) => ({ cat: x.cat, from: x.from ? x.from.name : null, to: x.to.name, price: price(x.cat, x.to) })),
+          fpsGain1080: f1080 - base.fps1080, fpsGain1440: f1440 - base.fps1440,
+        });
+      }
+      if (cat === 'gpu' || cat === 'cpu') {
+        // Grafikkort mäts i 1440p, processorer i 1080p (där processorn begränsar mest)
+        const k = cat === 'gpu' ? 'fpsGain1440' : 'fpsGain1080';
+        list.sort((p, q) => q[k] - p[k]);
+        const gains = list.filter((x) => x[k] > 0);
+        // bästa absolut + bästa per krona
+        const perKr = gains.slice().sort((p, q) => q[k] / q.buy - p[k] / p.buy);
+        const pickIds = new Set([...gains.slice(0, limit), ...perKr.slice(0, limit)].map((x) => x.name));
+        out[cat] = gains.filter((x) => pickIds.has(x.name)).map((x) => Object.assign(x, { fpsPer1000kr: Math.round((x[k] / x.buy) * 1000 * 10) / 10, measuredAt: k === 'fpsGain1440' ? '1440p' : '1080p' }));
+      } else {
+        out[cat] = list.sort((p, q) => p.buy - q.buy).slice(0, 3);
+      }
+    }
+    return { base, options: out };
+  }
+
+  const api = { issues, conflicts, conflictCats, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, swapIn, upgradeOptions, RES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DC_COMPAT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

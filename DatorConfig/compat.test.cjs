@@ -63,6 +63,18 @@ assert(C.conflicts('cooler', get('cooler', 'nc-l9a'), { cpu: get('cpu', 'r5-5600
 assert.deepStrictEqual(C.issues({ cpu: get('cpu', 'r5-5600'), cooler: get('cooler', 'boxed') }), []);
 assert(C.conflicts('cooler', get('cooler', 'boxed'), { cpu: get('cpu', 'r7-5700x3d') }).length > 0);
 
+// Uppgraderingsförslag: varje förslag (inkl. delar som måste bytas) ska ge ett fungerande bygge
+{
+  const up = C.upgradeOptions(items, full, priceFn);
+  for (const [cat, list] of Object.entries(up.options)) for (const o of list) {
+    const it = items[cat].find((i) => i.name === o.name);
+    const s = C.swapIn(items, full, cat, it, priceFn);
+    assert(s, 'swapIn misslyckades: ' + o.name);
+    assert.deepStrictEqual(C.issues(s.build).filter((i) => i.level === 'error'), [], o.name);
+  }
+  assert(up.options.gpu.every((o) => o.fpsGain1440 > 0));
+}
+
 // Dubbelkoll: slumpade automatval ska aldrig ge fel eller varningar
 let seed = 42; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const pick = (a) => a[Math.floor(rnd() * a.length)];

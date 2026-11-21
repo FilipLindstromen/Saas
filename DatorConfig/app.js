@@ -342,6 +342,70 @@
     }
   }
 
+  // ---------------- Fråga om bygget ----------------
+  const chat = { history: [], busy: false };
+  // Enkel och säker markdown: fet text, punkt- och nummerlistor, stycken
+  function md(text) {
+    const lines = esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split(/\n/);
+    let html = '', list = null;
+    const close = () => { if (list) { html += `</${list}>`; list = null; } };
+    for (const raw of lines) {
+      const line = raw.trim();
+      const ul = line.match(/^[-*•]\s+(.*)/), ol = line.match(/^\d+[.)]\s+(.*)/);
+      if (ul || ol) {
+        const want = ul ? 'ul' : 'ol';
+        if (list !== want) { close(); html += `<${want}>`; list = want; }
+        html += `<li>${(ul || ol)[1]}</li>`;
+      } else { close(); if (line) html += `<p>${line.replace(/^#+\s*/, '')}</p>`; }
+    }
+    close();
+    return html;
+  }
+  function addMsg(role, html) {
+    const log = $('chat-log');
+    const el = document.createElement('div');
+    el.className = `chat-msg ${role}`;
+    el.innerHTML = html;
+    log.append(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  function openChat(open) {
+    $('chat').hidden = !open;
+    $('ask-btn').setAttribute('aria-expanded', String(open));
+    document.querySelector('.panel-right').classList.toggle('chat-open', open);
+    if (open) {
+      if (!$('chat-log').children.length) addMsg('assistant', md(state.sel.form ? 'Hej! Fråga mig vad du vill om bygget – t.ex. vilken uppgradering som ger mest FPS för pengarna.' : 'Hej! Välj formfaktor och några delar först, så kan jag svara på frågor om bygget.'));
+      $('chat-input').focus();
+    }
+  }
+  async function ask(q) {
+    q = q.trim();
+    if (!q || chat.busy) return;
+    chat.busy = true;
+    $('chat-input').value = '';
+    addMsg('user', esc(q));
+    const wait = addMsg('assistant typing', '<span class="dots"><i></i><i></i><i></i></span>');
+    $('chat-form').querySelector('button').disabled = true;
+    try {
+      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sel: state.sel, used: state.used, budget: state.budget, question: q, history: chat.history }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.answer) throw new Error(data.error || 'Kunde inte få något svar.');
+      wait.className = 'chat-msg assistant';
+      wait.innerHTML = md(data.answer);
+      chat.history.push({ role: 'user', content: q }, { role: 'assistant', content: data.answer });
+      chat.history = chat.history.slice(-8);
+    } catch (e) {
+      wait.className = 'chat-msg assistant error';
+      wait.textContent = '⚠ ' + (e.message || 'Något gick fel.');
+    } finally {
+      chat.busy = false;
+      $('chat-form').querySelector('button').disabled = false;
+      $('chat-log').scrollTop = $('chat-log').scrollHeight;
+    }
+  }
+
   // ---------------- Blueprint ----------------
   function renderBlueprint() {
     const b = build();
@@ -441,6 +505,12 @@
     });
   });
 
+  $('ask-btn').addEventListener('click', () => openChat($('chat').hidden));
+  $('chat-close').addEventListener('click', () => openChat(false));
+  $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); ask($('chat-input').value); });
+  $('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('chat-input').value); } });
+  $('chat-suggest').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('chat').hidden && !$('gen-dialog').open) openChat(false); });
   $('gen-btn').addEventListener('click', () => generateImage(false));
   $('gen-again').addEventListener('click', () => generateImage(true));
   $('gen-close').addEventListener('click', () => $('gen-dialog').close());

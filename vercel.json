@@ -7,12 +7,20 @@
     {
       "source": "/DatorConfig/api/render",
       "destination": "/api/datorconfig-render"
+    },
+    {
+      "source": "/DatorConfig/api/ask",
+      "destination": "/api/datorconfig-ask"
     }
   ],
   "functions": {
     "api/datorconfig-render.mjs": {
       "maxDuration": 120,
       "includeFiles": "DatorConfig/{data.js,api/render.mjs}"
+    },
+    "api/datorconfig-ask.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "DatorConfig/{data.js,compat.js,api/ask.mjs}"
     }
   }
 }

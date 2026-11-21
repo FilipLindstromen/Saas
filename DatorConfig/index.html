@@ -50,6 +50,7 @@
       </div>
       <svg id="blueprint" class="blueprint" role="img" aria-label="Sprängskiss av datorn"></svg>
       <div class="bp-tools">
+      <button type="button" class="btn-gen btn-ask" id="ask-btn" aria-expanded="false" aria-controls="chat">💬 Fråga om bygget</button>
       <button type="button" class="btn-gen" id="gen-btn">🖼 Generera bild</button>
       <div class="rgb-picker" id="rgb-picker" hidden role="group" aria-label="RGB-färg">
         <span>RGB</span>
@@ -69,6 +70,25 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <aside class="chat" id="chat" hidden aria-labelledby="chat-title">
+    <div class="chat-head">
+      <h2 id="chat-title">💬 Fråga om bygget</h2>
+      <button type="button" class="sb-close" id="chat-close" aria-label="Stäng">×</button>
+    </div>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-suggest" id="chat-suggest">
+      <button type="button">Vilken uppgradering ger mest FPS?</button>
+      <button type="button">Vad är flaskhalsen i datorn?</button>
+      <button type="button">Räcker nätaggregatet om jag uppgraderar?</button>
+      <button type="button">Hur kan jag göra bygget billigare?</button>
+      <button type="button">Klarar den 1440p i nya spel?</button>
+    </div>
+    <form class="chat-form" id="chat-form">
+      <textarea id="chat-input" rows="2" maxlength="1000" placeholder="T.ex. Vad är bästa uppgraderingen för 3000 kr?" aria-label="Din fråga"></textarea>
+      <button type="submit" class="btn-auto chat-send">Skicka</button>
+    </form>
+    <p class="chat-note">Svaren bygger på delarna i bygget och appens prisdata (AI, OpenAI). FPS är uppskattningar.</p>
+  </aside>
   <dialog class="gen-dialog" id="gen-dialog" aria-labelledby="gen-title">
     <div class="gen-head">
       <h2 id="gen-title">Din dator</h2>

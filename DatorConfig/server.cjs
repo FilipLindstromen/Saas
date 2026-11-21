@@ -15,6 +15,7 @@ try {
 
 const api = {
   '/api/render': import('./api/render.mjs'),
+  '/api/ask': import('./api/ask.mjs'),
 };
 
 http.createServer(async (req, res) => {
