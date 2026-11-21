@@ -44,15 +44,15 @@
 
   // --- specifikationsrad per kategori ---
   const specs = {
-    form: (i) => (i.ff === 'ATX' ? ['305 × 244 mm moderkort', 'Mellan-/fulltower'] : ['244 × 244 mm moderkort', 'Kompakt chassi']),
-    case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, `Radiator ≤ ${i.maxRad} mm`],
+    form: (i) => ({ ATX: ['305 × 244 mm moderkort', 'Mellan-/fulltower'], mATX: ['244 × 244 mm moderkort', 'Kompakt chassi'], ITX: ['170 × 170 mm moderkort', 'Small form factor'] }[i.ff]),
+    case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, i.maxRad ? `Radiator ≤ ${i.maxRad} mm` : 'Ingen radiator', i.psu === 'SFX' ? 'Kräver SFX-nätagg.' : null],
     mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
     cpu: (i) => [i.socket, `${i.cores} kärnor/trådar`, `${i.tdp} W`, i.igpu ? 'Integrerad grafik' : 'Ingen iGPU', i.boxCooler ? 'Kylare ingår' : null],
     cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
     ram: (i) => [i.type, `${i.size} GB`, `${i.sticks} st`, `${i.speed} MT/s`, i.rgb ? 'RGB' : null],
     gpu: (i) => (i.integrated ? ['Kräver CPU med grafik'] : [`${i.vram} GB VRAM`, `${i.length} mm`, `${i.tdp} W`]),
     storage: (i) => [i.kind === 'SATA' ? 'SATA 2,5"' : `NVMe PCIe ${i.gen}.0`, i.size >= 1000 ? `${i.size / 1000} TB` : `${i.size} GB`],
-    psu: (i) => [`${i.watt} W`, i.rating, i.modular ? 'Modulärt' : 'Fasta kablar'],
+    psu: (i) => [`${i.watt} W`, i.sfx ? 'SFX' : 'ATX', i.rating, i.modular ? 'Modulärt' : 'Fasta kablar'],
     fans: (i) => (i.count ? [`${i.size} mm`, `${i.count} st`, i.argb ? 'ARGB' : 'Utan RGB'] : ['—']),
     rgb: (i) => (i.price ? [i.argb ? 'ARGB-header' : 'Egen kontroller'] : ['—']),
   };
@@ -118,7 +118,7 @@
         </div>` : '';
 
       return `<section class="cat ${isOpen ? 'is-open' : ''} ${isLocked ? 'is-locked' : ''} ${selItem ? 'has-sel' : ''} ${state.active === cat.id ? 'is-active' : ''}">
-        <button type="button" class="cat-head" data-cat="${cat.id}" aria-expanded="${isOpen}" ${isLocked ? 'aria-disabled="true" title="Välj formfaktor först"' : ''}>
+        <div class="cat-row"><button type="button" class="cat-head" data-cat="${cat.id}" aria-expanded="${isOpen}" ${isLocked ? 'aria-disabled="true" title="Välj formfaktor först"' : ''}>
           <span class="cat-icon" aria-hidden="true">${cat.icon}</span>
           <span class="cat-text">
             <span class="cat-name">${esc(cat.name)}${cat.required ? ' <em>välj först</em>' : ''}</span>
@@ -126,7 +126,7 @@
           </span>
           <span class="cat-price">${selItem && cat.id !== 'form' ? kr(priceOf(cat.id, selItem)) : ''}</span>
           <span class="chev" aria-hidden="true">${isLocked ? '🔒' : '›'}</span>
-        </button>${body}</section>`;
+        </button>${selItem && cat.id !== 'form' ? `<button type="button" class="cat-clear" data-cat="${cat.id}" title="Rensa ${esc(cat.name.toLowerCase())}" aria-label="Rensa ${esc(cat.name)}">×</button>` : ''}</div>${body}</section>`;
     }).join('');
     const list = $('cat-list');
     const focused = document.activeElement && document.activeElement.classList.contains('search') ? document.activeElement.dataset.cat : null;
@@ -282,6 +282,35 @@
     toast(`Valde ${free.length} delar · totalt ca ${kr(res.total)} av ${kr(state.budget)}`);
   }
 
+  // ---------------- Generera bild ----------------
+  const gen = { busy: false, cache: new Map() };
+  async function generateImage(force) {
+    const dlg = $('gen-dialog'), stage = $('gen-stage'), dl = $('gen-download');
+    if (!state.sel.form || !state.sel.case) { toast('Välj formfaktor och chassi först'); return; }
+    if (!dlg.open) dlg.showModal();
+    const anyRgb = (() => { const b = build(); return (b.rgb && b.rgb.price) || (b.fans && b.fans.argb) || (b.ram && b.ram.rgb); })();
+    const key = JSON.stringify([state.sel, anyRgb ? state.rgb : null]);
+    const show = (src) => {
+      stage.innerHTML = `<img src="${src}" alt="AI-genererad bild av den valda datorn" />`;
+      dl.href = src; dl.hidden = false;
+    };
+    if (!force && gen.cache.has(key)) { show(gen.cache.get(key)); return; }
+    if (gen.busy) return;
+    gen.busy = true; dl.hidden = true; $('gen-again').disabled = true;
+    stage.innerHTML = '<div class="gen-loading"><span class="spinner" aria-hidden="true"></span><p>Genererar bild … det brukar ta 20–60 sekunder.</p></div>';
+    try {
+      const r = await fetch('api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sel: state.sel, rgb: state.rgb }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.image) throw new Error(data.error || 'Bildgenereringen misslyckades.');
+      gen.cache.set(key, data.image);
+      show(data.image);
+    } catch (e) {
+      stage.innerHTML = `<div class="gen-loading gen-error"><p>⚠ ${esc(e.message || 'Något gick fel.')}</p></div>`;
+    } finally {
+      gen.busy = false; $('gen-again').disabled = false;
+    }
+  }
+
   // ---------------- Blueprint ----------------
   function renderBlueprint() {
     const b = build();
@@ -299,6 +328,8 @@
     }, { rgb: state.rgb });
     const anyRgb = b.rgb && b.rgb.price || b.fans && b.fans.argb || b.ram && b.ram.rgb;
     $('rgb-picker').hidden = !anyRgb;
+    $('gen-btn').disabled = !(state.sel.form && state.sel.case);
+    $('gen-btn').title = $('gen-btn').disabled ? 'Välj formfaktor och chassi först' : 'Skapa en realistisk AI-bild av bygget';
   }
 
   function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); renderFps(); }
@@ -312,6 +343,15 @@
   // ---------------- Händelser ----------------
   const list = $('cat-list');
   list.addEventListener('click', (e) => {
+    const clr = e.target.closest('.cat-clear');
+    if (clr) {
+      const c = clr.dataset.cat;
+      const name = itemOf(c, state.sel[c])?.name;
+      delete state.sel[c]; state.active = c; state.hover = null;
+      save(); renderAll();
+      if (name) toast(`Rensade ${name}`);
+      return;
+    }
     const head = e.target.closest('.cat-head');
     if (head) return openCat(head.dataset.cat);
     const item = e.target.closest('.item');
@@ -355,6 +395,11 @@
       renderBlueprint();
     });
   });
+
+  $('gen-btn').addEventListener('click', () => generateImage(false));
+  $('gen-again').addEventListener('click', () => generateImage(true));
+  $('gen-close').addEventListener('click', () => $('gen-dialog').close());
+  $('gen-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
   $('used-toggle').checked = state.used;
   $('used-toggle').addEventListener('change', (e) => { state.used = e.target.checked; save(); renderAll(); });

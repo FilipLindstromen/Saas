@@ -48,6 +48,8 @@
         <span class="bp-meta" id="bp-meta"></span>
       </div>
       <svg id="blueprint" class="blueprint" role="img" aria-label="Sprängskiss av datorn"></svg>
+      <div class="bp-tools">
+      <button type="button" class="btn-gen" id="gen-btn">🖼 Generera bild</button>
       <div class="rgb-picker" id="rgb-picker" hidden role="group" aria-label="RGB-färg">
         <span>RGB</span>
         <button type="button" data-rgb="rainbow" title="Regnbåge" class="sw sw-rainbow"></button>
@@ -57,6 +59,7 @@
         <button type="button" data-rgb="green" title="Grön" class="sw sw-green"></button>
         <button type="button" data-rgb="white" title="Vit" class="sw sw-white"></button>
       </div>
+      </div>
       <div class="cards">
         <section class="info-box" id="info-box" aria-live="polite"></section>
         <section class="fps-box" id="fps-box" hidden aria-live="polite"></section>
@@ -65,6 +68,18 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <dialog class="gen-dialog" id="gen-dialog" aria-labelledby="gen-title">
+    <div class="gen-head">
+      <h2 id="gen-title">Din dator</h2>
+      <button type="button" class="sb-close" id="gen-close" aria-label="Stäng">×</button>
+    </div>
+    <div class="gen-stage" id="gen-stage"></div>
+    <p class="gen-note">AI-genererad bild (OpenAI) – detaljer som logotyper och exakta mått kan avvika.</p>
+    <div class="gen-actions">
+      <a class="btn-ghost" id="gen-download" download="dator-config.png" hidden>Ladda ner</a>
+      <button type="button" class="btn-auto gen-again" id="gen-again">Generera igen</button>
+    </div>
+  </dialog>
 
   <script src="data.js"></script>
   <script src="compat.js"></script>

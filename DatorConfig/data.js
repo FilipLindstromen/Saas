@@ -4,7 +4,7 @@
 (function (root) {
   const categories = [
     { id: 'form', name: 'Formfaktor', icon: '▣', required: true, usedFactor: 1,
-      desc: 'Storleken på bygget. ATX ger mest plats och flest kortplatser, mATX ger en mindre och ofta billigare dator.' },
+      desc: 'Storleken på bygget. ATX ger mest plats och flest kortplatser, mATX ger en mindre och ofta billigare dator och Mini-ITX den allra minsta.' },
     { id: 'case', name: 'Chassi', icon: '⬚', usedFactor: 0.6,
       desc: 'Lådan allt sitter i. Avgör hur stora grafikkort, kylare och radiatorer som får plats och hur bra luftflödet blir.' },
     { id: 'mobo', name: 'Moderkort', icon: '▦', usedFactor: 0.6,
@@ -38,6 +38,9 @@
       { id: 'matx', name: 'mATX', brand: 'Micro-ATX', price: 0, ff: 'mATX',
         good: ['Kompakt bygge som tar mindre plats', 'Billigare moderkort', 'Räcker gott för de flesta spel-datorer'],
         bad: ['Färre kortplatser och ibland bara 2 RAM-platser', 'Trängre att bygga i'] },
+      { id: 'itx', name: 'Mini-ITX', brand: 'Small form factor', price: 0, ff: 'ITX',
+        good: ['Minsta möjliga dator – får plats var som helst', 'Lätt att ta med sig', 'Snygg på skrivbordet'],
+        bad: ['Bara 2 RAM-platser och ett PCIe-kort', 'Ofta SFX-nätaggregat och låga kylare', 'Dyrare och trängre att bygga i'] },
     ],
 
     case: [
@@ -84,6 +87,17 @@
         good: ['Tre ARGB-fläktar ingår', 'Plats för stora grafikkort'], bad: ['Ingen USB-C'] },
       { id: 'dc-ch260w', name: 'DeepCool CH260 WOOD', brand: 'DeepCool', price: 984, ff: 'mATX', dims: [421, 230, 395], maxGpu: 388, maxCooler: 174, maxRad: 360, fanSizes: [120, 140], shop: 'Proshop', url: 'https://www.proshop.se/Chassi/DeepCool-CH260-WOOD-Chassi-Minitower-Svart/3474671',
         good: ['Snygga trädetaljer', 'Kompakt men rymligt'], bad: ['Bara plats för kortare nätaggregat (150 mm)'] },
+
+      { id: 'fd-terra', name: 'Fractal Design Terra', brand: 'Fractal Design', price: 2190, ff: 'ITX', dims: [341, 145, 217], maxGpu: 322, maxCooler: 77, maxRad: 0, fanSizes: [], psu: 'SFX',
+        good: ['Otroligt snygg med trä och aluminium', 'Bara 10 liter'], bad: ['Kräver SFX-nätaggregat och låg kylare', 'Inga chassifläktar'] },
+      { id: 'cm-nr200p', name: 'Cooler Master NR200P V2', brand: 'Cooler Master', price: 1190, ff: 'ITX', dims: [292, 185, 376], maxGpu: 336, maxCooler: 155, maxRad: 280, fanSizes: [120, 140], psu: 'SFX',
+        good: ['Bästa allroundchassit för ITX', 'Plats för tornkylare'], bad: ['Kräver SFX-nätaggregat'] },
+      { id: 'll-a4h2o', name: 'Lian Li A4-H2O', brand: 'Lian Li', price: 1590, ff: 'ITX', dims: [328, 126, 355], maxGpu: 322, maxCooler: 55, maxRad: 240, fanSizes: [120], psu: 'SFX',
+        good: ['Bara 11 liter men tar 240 mm-AIO', 'Riser-kabel ingår'], bad: ['Kräver SFX-nätaggregat', 'Trångt att bygga'] },
+      { id: 'dc-ch160p', name: 'DeepCool CH160 PLUS', brand: 'DeepCool', price: 687, ff: 'ITX', dims: [345, 200, 320], maxGpu: 342, maxCooler: 164, maxRad: 240, fanSizes: [120], psu: 'SFX', shop: 'Proshop', url: 'https://www.proshop.se/?s=3408165',
+        good: ['Billigt ITX-chassi med handtag', 'USB-C i fronten'], bad: ['Kräver SFX-nätaggregat'] },
+      { id: 'tt-tower100', name: 'Thermaltake The Tower 100', brand: 'Thermaltake', price: 1190, ff: 'ITX', dims: [463, 230, 230], maxGpu: 330, maxCooler: 175, maxRad: 280, fanSizes: [120, 140],
+        good: ['Tar vanligt ATX-nätaggregat', 'Glas på tre sidor'], bad: ['Högt för att vara ITX'] },
     ],
 
     mobo: [
@@ -118,6 +132,19 @@
         good: ['WiFi och DDR5', 'Bra pris'], bad: ['Inte för i7/i9 K under full last'] },
       { id: 'asus-b860g', name: 'ASUS ROG Strix B860-G Gaming WiFi', brand: 'ASUS', price: 2490, ff: 'mATX', socket: I15, ram: 'DDR5', ramSlots: 4, m2gen: 5, argb: true,
         good: ['Premium mATX för Core Ultra', 'PCIe 5.0'], bad: ['Dyrt för mATX'] },
+
+      { id: 'asus-b650ei', name: 'ASUS ROG Strix B650E-I Gaming WiFi', brand: 'ASUS', price: 3290, ff: 'ITX', socket: AM5, ram: 'DDR5', ramSlots: 2, m2gen: 5, argb: true,
+        good: ['Premium ITX för Ryzen', 'PCIe 5.0 för grafikkort och SSD'], bad: ['Dyrt'] },
+      { id: 'gb-b650i', name: 'Gigabyte B650I Aorus Ultra', brand: 'Gigabyte', price: 2690, ff: 'ITX', socket: AM5, ram: 'DDR5', ramSlots: 2, m2gen: 4, argb: true,
+        good: ['Tre M.2-platser trots ITX', 'WiFi 6E'], bad: ['Ingen PCIe 5.0 M.2'] },
+      { id: 'asr-b550itx', name: 'ASRock B550M-ITX/ac', brand: 'ASRock', price: 1290, ff: 'ITX', socket: AM4, ram: 'DDR4', ramSlots: 2, m2gen: 3, argb: true,
+        good: ['Billigaste ITX-kortet', 'WiFi ingår'], bad: ['Gammal plattform', 'Bara en M.2'] },
+      { id: 'msi-b760i', name: 'MSI MPG B760I Edge WiFi', brand: 'MSI', price: 2490, ff: 'ITX', socket: I12, ram: 'DDR5', ramSlots: 2, m2gen: 4, argb: true,
+        good: ['Bra strömsteg för i7', 'Snygg'], bad: ['Intel 12–14 gen – ingen uppgradering'] },
+      { id: 'gb-b760i-d4', name: 'Gigabyte B760I Aorus Pro DDR4', brand: 'Gigabyte', price: 1990, ff: 'ITX', socket: I12, ram: 'DDR4', ramSlots: 2, m2gen: 4, argb: true,
+        good: ['Billigt DDR4-minne'], bad: ['DDR4 är långsammare'] },
+      { id: 'asus-b860i', name: 'ASUS ROG Strix B860-I Gaming WiFi', brand: 'ASUS', price: 3190, ff: 'ITX', socket: I15, ram: 'DDR5', ramSlots: 2, m2gen: 5, argb: true,
+        good: ['ITX för Core Ultra', 'WiFi 7'], bad: ['Dyrt'] },
     ],
 
     cpu: [
@@ -172,6 +199,10 @@
         good: ['Bästa luftkylaren', 'Extremt tyst'], bad: ['Dyr', 'Kräver högt chassi'] },
       { id: 'nc-l9a', name: 'Noctua NH-L9a-AM5', brand: 'Noctua', price: 549, kind: 'air', height: 37, tdpMax: 65, sockets: [AM4, AM5],
         good: ['Låg profil för små byggen', 'Tyst'], bad: ['Bara AMD', 'Bara för 65 W-processorer'] },
+      { id: 'nc-l9i', name: 'Noctua NH-L9i-17xx', brand: 'Noctua', price: 549, kind: 'air', height: 37, tdpMax: 65, sockets: [I12, I15],
+        good: ['Låg profil för Intel', 'Tyst'], bad: ['Bara Intel', 'Bara för 65 W-processorer'] },
+      { id: 'tr-axp90', name: 'Thermalright AXP90-X47 Full', brand: 'Thermalright', price: 399, kind: 'air', height: 47, tdpMax: 110, sockets: ALL,
+        good: ['Låg kylare som klarar mer än 65 W', 'Billig'], bad: ['Hörs under full last'] },
       { id: 'ar-lf3-240', name: 'Arctic Liquid Freezer III 240', brand: 'Arctic', price: 990, kind: 'aio', height: 0, rad: 240, tdpMax: 300, sockets: ALL,
         good: ['Prisvärd vattenkylning', 'Tjock radiator'], bad: ['Pump kan höras'] },
       { id: 'dc-le360v2', name: 'DeepCool LE360 V2', brand: 'DeepCool', price: 837, kind: 'aio', height: 0, rad: 360, tdpMax: 330, sockets: ALL, shop: 'Proshop', url: 'https://www.proshop.se/CPU-flaektar/DeepCool-LE360-V2-CPU-Vattenkylare-Max-32-dBA/3369420',
@@ -278,6 +309,14 @@
         good: ['Extremt effektivt', 'Nästan ljudlöst'], bad: ['Dyrt'] },
       { id: 'cs-hx1500i', name: 'Corsair HX1500i 1500 W', brand: 'Corsair', price: 4290, watt: 1500, rating: '80+ Platinum', modular: true,
         good: ['Klarar allt inklusive RTX 5090 med marginal'], bad: ['Mycket dyrt', 'Stort'] },
+      { id: 'cs-sf750', name: 'Corsair SF750 750 W SFX', brand: 'Corsair', price: 1990, watt: 750, rating: '80+ Platinum', modular: true, sfx: true,
+        good: ['Det klassiska SFX-aggregatet', 'Passar även ATX-chassin'], bad: ['Dyrare än ATX'] },
+      { id: 'll-sp750', name: 'Lian Li SP750 750 W SFX', brand: 'Lian Li', price: 1490, watt: 750, rating: '80+ Gold', modular: true, sfx: true,
+        good: ['Prisvärt SFX', 'Helt modulärt'], bad: ['Lite ljudligt under last'] },
+      { id: 'cm-v850sfx', name: 'Cooler Master V850 SFX Gold', brand: 'Cooler Master', price: 1790, watt: 850, rating: '80+ Gold', modular: true, sfx: true,
+        good: ['850 W i SFX-format', 'ATX 3.1 med 12V-2x6'], bad: ['Fläkten hörs vid hög last'] },
+      { id: 'cs-sf1000', name: 'Corsair SF1000 1000 W SFX', brand: 'Corsair', price: 2690, watt: 1000, rating: '80+ Platinum', modular: true, sfx: true,
+        good: ['Klarar toppkort i ett litet bygge'], bad: ['Dyrt'] },
     ],
 
     fans: [

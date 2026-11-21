@@ -47,21 +47,34 @@
     for (let i = 1; i < n; i++) s += vertical ? line((w / n) * i, 2, (w / n) * i, h - 2) : line(2, (h / n) * i, w - 2, (h / n) * i);
     return s;
   }
-  function moboDetail(L, slots) {
-    let s = rect(0, 0, 244, L) + rect(100, 40, 44, 44, 'hl') + rect(106, 46, 32, 32);
-    for (let i = 0; i < slots; i++) s += rect(168 + i * 13, 18, 6, 133);
-    s += rect(20, 18, 70, 16) + rect(20, 18, 16, 70) + rect(18, 168, 205, 8, 'hl') + rect(18, 210, 110, 6);
-    if (L > 260) s += rect(18, 250, 205, 6);
-    s += rect(40, 134, 82, 16) + rect(160, L - 78, 52, 52) + line(160, L - 52, 212, L - 52) + rect(0, 10, 6, 150);
-    for (let i = 0; i < 6; i++) s += circ(i % 2 ? 236 : 8, 10 + Math.floor(i / 2) * (L - 20) / 2, 3);
+  // Placering av sockel (s), RAM (r), PCIe (p) och M.2 (m) på kortet, per formfaktor.
+  const LAYOUT = {
+    ATX: { BW: 244, L: 305, sx: 100, sy: 40, rx: 168, ry: 18, py: 168, mx: 40, my: 134 },
+    mATX: { BW: 244, L: 244, sx: 100, sy: 40, rx: 168, ry: 18, py: 168, mx: 40, my: 134 },
+    ITX: { BW: 170, L: 170, sx: 40, sy: 30, rx: 125, ry: 10, py: 150, mx: 20, my: 116 },
+  };
+
+  function moboDetail(LY, slots) {
+    const { BW, L } = LY;
+    let s = rect(0, 0, BW, L) + rect(LY.sx, LY.sy, 44, 44, 'hl') + rect(LY.sx + 6, LY.sy + 6, 32, 32);
+    for (let i = 0; i < slots; i++) s += rect(LY.rx + i * 13, LY.ry, 6, 133);
+    s += rect(LY.sx - 26, 6, Math.min(70, LY.sx + 20), 14) + rect(6, LY.sy - 22, 16, 60);                    // VRM
+    s += rect(18, LY.py, BW - 39, 8, 'hl');                                                                  // PCIe x16
+    if (L > 200) s += rect(18, LY.py + 42, 110, 6);
+    if (L > 260) s += rect(18, LY.py + 82, 205, 6);
+    s += rect(LY.mx, LY.my, 82, 16);                                                                         // M.2
+    if (L > 200) s += rect(160, L - 78, 52, 52) + line(160, L - 52, 212, L - 52);                            // chipset
+    s += rect(0, 10, 6, Math.min(150, L - 20));                                                              // I/O
+    for (let i = 0; i < 6; i++) s += circ(i % 2 ? BW - 8 : 8, 10 + Math.floor(i / 2) * (L - 20) / 2, 3);
     return s;
   }
 
-  const DEFAULT_DIMS = { ATX: [470, 225, 450], mATX: [420, 210, 400] };
+  const DEFAULT_DIMS = { ATX: [470, 225, 450], mATX: [420, 210, 400], ITX: [340, 185, 330] };
 
   function scene(build) {
     const form = build.form ? build.form.ff : 'ATX';
-    const L = form === 'mATX' ? 244 : 305;
+    const LY = LAYOUT[form] || LAYOUT.ATX;
+    const { L, BW } = LY;
     const [H, W, D] = (build.case && build.case.dims) || DEFAULT_DIMS[form];
     const out = [];
     const add = (cat, b) => out.push(Object.assign({ cat }, b));
@@ -77,32 +90,34 @@
     });
 
     // --- Moderkortsbricka (chassits högra sidopanel) ---
-    let tray = rect(10, 10, D - 20, H - 20) + rect(BX + 100 - 15, H - Zt + 25, 74, 74);
-    for (let i = 0; i < 3; i++) tray += rect(BX + 262, H - Zt + 30 + i * 80, 14, 46, 'hl');
+    let tray = rect(10, 10, D - 20, H - 20) + rect(BX + LY.sx - 15, H - Zt + LY.sy - 15, 74, 74);
+    for (let i = 0; i < 3; i++) if (BX + BW + 32 < D - 40) tray += rect(BX + BW + 18, H - Zt + 30 + i * Math.min(80, L / 3), 14, Math.min(46, L / 4), 'hl');
     add('case', { x: 0, y: -10, z: 0, w: D, d: 10, h: H, front: tray, key: -1e6 });
 
     // --- Moderkort ---
-    onBoard('mobo', 0, 0, 0, 244, L, 4, { face: moboDetail(L, build.mobo ? build.mobo.ramSlots : 4) });
+    onBoard('mobo', 0, 0, 0, BW, L, 4, { face: moboDetail(LY, build.mobo ? build.mobo.ramSlots : (form === 'ITX' ? 2 : 4)) });
 
     // --- Nätaggregat: nere bak om det får plats, annars nere fram ---
-    const psuBelow = Zt - L >= 100;
-    const psuX = psuBelow ? 12 : D - 175;
-    add('psu', { x: psuX, y: 14, z: 6, w: 150, d: Math.min(150, W - 40), h: 86,
-      top: fan(75, Math.min(150, W - 40) / 2, 52) + rect(4, 4, 142, Math.min(150, W - 40) - 8),
-      front: rect(6, 8, 138, 70) + rect(14, 20, 60, 14, 'hl') });
+    const sfx = (build.psu && build.psu.sfx) || (build.case && build.case.psu === 'SFX');
+    const pw = sfx ? 125 : 150, pd = Math.min(sfx ? 100 : 150, W - 40), ph = sfx ? 63 : 86;
+    const psuBelow = Zt - L >= ph + 14;
+    const psuX = psuBelow ? 12 : D - pw - 25;
+    add('psu', { x: psuX, y: 14, z: 6, w: pw, d: pd, h: ph,
+      top: fan(pw / 2, pd / 2, Math.min(52, pd / 2 - 6)) + rect(4, 4, pw - 8, pd - 8),
+      front: rect(6, 8, pw - 12, ph - 16) + rect(14, 18, 60, 12, 'hl') });
 
     // --- Lagring ---
     const st = build.storage;
     if (st && st.kind === 'SATA') {
-      add('storage', { x: psuBelow ? 185 : 30, y: 20, z: 6, w: 100, d: 70, h: 7, top: rect(5, 5, 90, 60) + rect(80, 25, 15, 20, 'hl') });
+      add('storage', { x: psuBelow ? Math.min(pw + 35, D - 140) : 30, y: 20, z: 6, w: 100, d: 70, h: 7, top: rect(5, 5, 90, 60) + rect(80, 25, 15, 20, 'hl') });
     } else {
       let chips = rect(0, 0, 80, 22) + rect(70, 6, 8, 10, 'hl');
       for (let i = 0; i < 3; i++) chips += rect(6 + i * 20, 4, 15, 14);
-      onBoard('storage', 40, 134, 10, 80, 22, 3, { face: chips });
+      onBoard('storage', LY.mx, LY.my, 10, 80, 22, 3, { face: chips });
     }
 
     // --- Processor ---
-    onBoard('cpu', 102, 42, 12, 40, 40, 5, { face: rect(3, 3, 34, 34) + rect(9, 9, 22, 22, 'hl') });
+    onBoard('cpu', LY.sx + 2, LY.sy + 2, 12, 40, 40, 5, { face: rect(3, 3, 34, 34) + rect(9, 9, 22, 22, 'hl') });
 
     // --- RAM ---
     const sticks = build.ram ? build.ram.sticks : 2;
@@ -110,18 +125,18 @@
     for (let i = 0; i < sticks; i++) {
       let chips = '';
       for (let c = 0; c < 8; c++) chips += rect(6 + c * 16, 6, 12, 18);
-      onBoard('ram', 168 + i * 13, 18, 8, 6, 133, 34, { edge: rect(0, 0, 133, 34) + chips, face: rect(0, 0, 6, 133) + (ramRgb ? rect(0, 0, 6, 133, 'hl') : '') });
-      if (ramRgb) lights.push({ x: BX + 168 + i * 13, y: BY + 8 + 34, z: Zt - 18 - 133, w: 6, d: 1, h: 133, kind: 'bar', i });
+      onBoard('ram', LY.rx + i * 13, LY.ry, 8, 6, 133, 34, { edge: rect(0, 0, 133, 34) + chips, face: rect(0, 0, 6, 133) + (ramRgb ? rect(0, 0, 6, 133, 'hl') : '') });
+      if (ramRgb) lights.push({ x: BX + LY.rx + i * 13, y: BY + 8 + 34, z: Zt - LY.ry - 133, w: 6, d: 1, h: 133, kind: 'bar', i });
     }
 
     // --- Grafikkort (backplaten uppåt, fläktarna nedåt, kanten mot glaset) ---
     const g = build.gpu;
     if (g && g.integrated) {
-      onBoard('gpu', 18, 168, 4, 205, 8, 2, { face: '' });
+      onBoard('gpu', 18, LY.py, 4, BW - 39, 8, 2, { face: '' });
     } else {
       const glen = Math.min(g ? g.length : 290, D - BX - 40);
       let edge = rect(0, 0, glen, 50) + rect(glen * 0.08, 18, glen * 0.5, 8, 'hl');
-      onBoard('gpu', 0, 172, 14, glen, 50, 120, {
+      onBoard('gpu', 0, LY.py + 4, 14, glen, 50, 120, {
         face: edge,
         top: rect(0, 0, glen, 120) + stripes(glen * 0.6, 120, 10, true) + rect(glen * 0.65, 20, glen * 0.3, 80),
         edge: rect(0, 0, 50, 120),
@@ -131,16 +146,16 @@
     // --- CPU-kylare ---
     const co = build.cooler;
     if (co && co.kind === 'aio') {
-      onBoard('cooler', 97, 37, 22, 50, 50, 26, { face: circ(25, 25, 20) + circ(25, 25, 10, 'hl'), edge: rect(0, 0, 50, 26) });
+      onBoard('cooler', LY.sx - 3, LY.sy - 3, 22, 50, 50, 26, { face: circ(25, 25, 20) + circ(25, 25, 10, 'hl'), edge: rect(0, 0, 50, 26) });
       const rw = Math.min(co.rad, D - 60);
       let rt = rect(0, 0, rw, 120) + stripes(rw, 120, 30, true);
       for (let i = 0; i < Math.round(rw / 120); i++) rt += fan(60 + i * 120, 60, 52);
       add('cooler', { x: 30, y: Math.max(14, (W - 120) / 2), z: H - 34, w: rw, d: 120, h: 27, top: rt, front: rect(0, 0, rw, 27) });
     } else {
       const hh = Math.min(co ? co.height : 150, W - 40);
-      onBoard('cooler', 92, 0, 22, 60, 124, hh, {
-        face: rect(0, 0, 60, 124) + stripes(60, 124, 16, false),
-        edge: rect(0, 0, 124, hh) + (hh > 60 ? fan(62, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
+      onBoard('cooler', LY.sx - 8, Math.max(0, LY.sy - 40), 22, 60, Math.min(124, LY.py - 4), hh, {
+        face: rect(0, 0, 60, Math.min(124, LY.py - 4)) + stripes(60, Math.min(124, LY.py - 4), 16, false),
+        edge: rect(0, 0, Math.min(124, LY.py - 4), hh) + (hh > 60 ? fan(Math.min(124, LY.py - 4) / 2, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
         top: stripes(60, hh, 6, true),
       });
     }

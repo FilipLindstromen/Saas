@@ -26,7 +26,7 @@ See **[VERCEL-DEPLOY.md](./VERCEL-DEPLOY.md)** for step-by-step setup (root proj
 | CopyLearner | `/CopyLearner` | Swipeable micro-lessons generated from your own uploaded content, with spaced repetition |
 | LinguaFlash | `/LinguaFlash` | RSVP speed-reading app for Swedish/English vocabulary; exportable to iOS via Capacitor |
 | Spell Master | `/SpellMaster` | Spelling and vocabulary game (Swedish, English, Spanish) with LinguaFlash's Flash, multiple choice, Mix and Bento modes; Glosor.eu import |
-| Dator Config | `/DatorConfig` | PC builder (Swedish): pick ATX/mATX, compatible parts filter automatically, isometric blueprint view, new/used SEK budget and a strengths/weaknesses summary |
+| Dator Config | `/DatorConfig` | PC builder (Swedish): ATX/mATX/Mini-ITX, compatible parts filter automatically, isometric blueprint with RGB, budget auto-pick, FPS estimates, Proshop links and AI-rendered photo of the build (`OPENAI_API_KEY`, run with `node DatorConfig/server.cjs`) |
 | Power Writer | `/PowerWriter/PowerWriter/client` | Writing assistant |
 | Video Recorder | `/VIdeoRecorder` | Video recording tool |
 | Reel Recorder | `/ReelRecorder` | Reel/short-form video recorder |

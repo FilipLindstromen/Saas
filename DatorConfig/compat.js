@@ -39,6 +39,8 @@
       { level: 'error', cats: ['gpu', 'cpu'], msg: 'Processorn saknar integrerad grafik – du behöver ett grafikkort' },
     (b) => b.psu && (b.cpu || b.gpu) && b.psu.watt < powerDraw(b) &&
       { level: 'error', cats: ['psu', 'cpu', 'gpu'].filter((c) => c === 'psu' || b[c]), msg: `${b.psu.watt} W räcker inte (minst ${powerDraw(b)} W)` },
+    (b) => b.psu && b.case && b.case.psu === 'SFX' && !b.psu.sfx &&
+      { level: 'error', cats: ['psu', 'case'], msg: 'Chassit kräver ett SFX-nätaggregat' },
     (b) => b.storage && b.mobo && b.storage.gen === 5 && b.mobo.m2gen < 5 &&
       { level: 'error', cats: ['storage', 'mobo'], msg: 'Moderkortet saknar PCIe 5.0 M.2' },
     (b) => b.fans && b.case && b.fans.size && !b.case.fanSizes.includes(b.fans.size) &&
@@ -122,7 +124,8 @@
     if (draw > 650) add(cons, 5, `Drar mycket ström (~${draw} W under last) – värme och elräkning`);
     if (draw < 350) add(pros, 4, 'Strömsnål dator med låg elförbrukning');
 
-    if (ff(b) === 'mATX') { add(pros, 3, 'Kompakt bygge som tar lite plats'); add(cons, 3, 'Färre expansionsplatser än ATX'); }
+    if (ff(b) === 'ITX') { add(pros, 5, 'Superkompakt – får plats nästan var som helst'); add(cons, 4, 'Trångt och varmare – svårare att uppgradera'); }
+    else if (ff(b) === 'mATX') { add(pros, 3, 'Kompakt bygge som tar lite plats'); add(cons, 3, 'Färre expansionsplatser än ATX'); }
     else if (ff(b) === 'ATX') add(cons, 2, 'Stort chassi tar plats på eller under skrivbordet');
     if (b.mobo && /WiFi/i.test(b.mobo.name)) add(pros, 2, 'Inbyggt WiFi – ingen nätverkskabel behövs');
     else if (b.mobo) add(cons, 3, 'Inget inbyggt WiFi – kräver kabel eller USB-adapter');
