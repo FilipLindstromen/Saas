@@ -31,7 +31,15 @@
 
       <nav class="cat-list" id="cat-list"></nav>
 
-      <footer class="budget" id="budget"></footer>
+      <footer class="budget" id="budget">
+        <div id="budget-info"></div>
+        <label class="budget-slider">
+          <span>Max budget <b id="budget-max"></b></span>
+          <input type="range" id="budget-slider" min="5000" max="80000" step="500" aria-label="Max budget i kronor" />
+        </label>
+        <button type="button" class="btn-auto" id="auto-btn">✨ Välj bästa delar inom budget</button>
+        <p class="budget-hint">Fyller i kategorierna du inte valt själv – dina egna val behålls.</p>
+      </footer>
     </aside>
 
     <main class="panel-right" aria-label="Blueprint">
@@ -40,8 +48,20 @@
         <span class="bp-meta" id="bp-meta"></span>
       </div>
       <svg id="blueprint" class="blueprint" role="img" aria-label="Sprängskiss av datorn"></svg>
-      <section class="info-box" id="info-box" aria-live="polite"></section>
-      <section class="summary-box" id="summary-box" hidden aria-live="polite"></section>
+      <div class="rgb-picker" id="rgb-picker" hidden role="group" aria-label="RGB-färg">
+        <span>RGB</span>
+        <button type="button" data-rgb="rainbow" title="Regnbåge" class="sw sw-rainbow"></button>
+        <button type="button" data-rgb="blue" title="Blå" class="sw sw-blue"></button>
+        <button type="button" data-rgb="purple" title="Lila" class="sw sw-purple"></button>
+        <button type="button" data-rgb="red" title="Röd" class="sw sw-red"></button>
+        <button type="button" data-rgb="green" title="Grön" class="sw sw-green"></button>
+        <button type="button" data-rgb="white" title="Vit" class="sw sw-white"></button>
+      </div>
+      <div class="cards">
+        <section class="info-box" id="info-box" aria-live="polite"></section>
+        <section class="fps-box" id="fps-box" hidden aria-live="polite"></section>
+        <section class="summary-box" id="summary-box" hidden aria-live="polite"></section>
+      </div>
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>

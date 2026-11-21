@@ -147,7 +147,135 @@
     return { pros: pros.sort(by).slice(0, 3).map((p) => p.text), cons: cons.sort(by).slice(0, 3).map((p) => p.text) };
   }
 
-  const api = { issues, conflicts, powerDraw, recommendedWatt, usedPrice, analyze };
+  // ---- Prestanda: relativa index (RTX 5070 = 100 för GPU, Ryzen 7 9800X3D = 100 för CPU i spel) ----
+  const GPU_PERF = { igpu: 5, rtx4060: 55, rtx5060: 62, 'arc-b580': 60, rx9060xt: 70, rtx5060ti: 75, rx7800xt: 88, rtx5070: 100,
+    rx9070: 108, rx9070xt: 122, rtx5070ti: 128, rtx5080: 145, rtx5090: 205 };
+  const CPU_PERF = { 'r5-5600': 62, 'r7-5700x3d': 75, 'r5-7600': 78, 'r5-9600x': 82, 'r7-7800x3d': 92, 'r7-9800x3d': 100, 'r9-9950x': 88,
+    'i3-12100f': 55, 'i5-12400f': 62, 'i5-14600kf': 82, 'i7-14700k': 87, 'cu5-245k': 78, 'cu7-265k': 84, 'cu9-285k': 88 };
+
+  // Referens-FPS med RTX 5070 + 9800X3D i 1080p, höga inställningar, utan uppskalning/frame gen.
+  // gpu = hur snabbt grafikkortet orkar, cpu = processorns tak. Upplösning skalar bara GPU-delen.
+  const GAMES = [
+    { name: 'Counter-Strike 2', gpu: 480, cpu: 560 },
+    { name: 'Valorant', gpu: 720, cpu: 800 },
+    { name: 'Fortnite', gpu: 190, cpu: 280 },
+    { name: 'CoD: Warzone', gpu: 175, cpu: 230 },
+    { name: 'Cyberpunk 2077', gpu: 120, cpu: 170 },
+    { name: "Baldur's Gate 3", gpu: 140, cpu: 150 },
+  ];
+  const RES = [{ id: '1080p', f: 1 }, { id: '1440p', f: 0.7 }, { id: '4K', f: 0.4 }];
+
+  function estimateFps(b) {
+    if (!b.cpu || !b.gpu) return null;
+    const g = (GPU_PERF[b.gpu.id] || 60) / 100;
+    let c = (CPU_PERF[b.cpu.id] || 70) / 100;
+    if (b.ram) { if (b.ram.size < 32) c *= 0.93; if (b.ram.type === 'DDR4') c *= 0.97; }
+    if (b.cooler && b.cooler.tdpMax < b.cpu.tdp) c *= 0.9;
+    // 8 GB VRAM tappar i tunga spel på högre upplösning
+    const vramHit = (game, r) => (b.gpu.vram && b.gpu.vram <= 8 && game.gpu < 200 && r.f < 1 ? 0.85 : 1);
+    return GAMES.map((game) => ({
+      name: game.name,
+      fps: RES.map((r) => Math.max(1, Math.round(Math.min(game.gpu * g * r.f * vramHit(game, r), game.cpu * c)))),
+    }));
+  }
+
+  // ---- Automatval: bästa möjliga delar inom budget ----
+  const WEIGHT = { form: 0, gpu: 10, cpu: 9, ram: 1.5, storage: 1, mobo: 0.3, cooler: 0.25, psu: 0.25, case: 0.3, fans: 0.15, rgb: 0.05 };
+  function itemScore(cat, it, all) {
+    const maxPrice = Math.max(1, ...all.map((i) => i.price));
+    switch (cat) {
+      case 'gpu': return GPU_PERF[it.id] || 50;
+      case 'cpu': return (CPU_PERF[it.id] || 60) + parseInt(it.cores, 10) * 0.6;
+      case 'ram': return Math.min(it.size, 32) * 2 + (it.size > 32 ? 8 : 0) + it.speed / 400;
+      case 'storage': return Math.min(it.size, 2000) / 40 + (it.size > 2000 ? 10 : 0) + (it.kind === 'NVMe' ? 20 : 0) + it.gen * 3;
+      default: return (100 * it.price) / maxPrice;
+    }
+  }
+  // Strängare än vanlig kompatibilitet: kylaren och nätaggregatet ska också räcka till.
+  function valid(b) {
+    return !issues(b).some((i) => i.level === 'error'
+      || (i.level === 'warn' && (i.cats[0] === 'cooler' && b.cooler && b.cpu ? b.cooler.tdpMax < b.cpu.tdp : i.cats[0] === 'psu')));
+  }
+
+  // locked = användarens val (ändras aldrig). price(cat, item) = aktuellt pris (nytt/begagnat).
+  // Returnerar { build, total, ok } där ok=false betyder att även billigaste bygget går över budget.
+  function autoFill(items, categories, locked, budget, price) {
+    const free = categories.map((c) => c.id).filter((c) => !locked[c]);
+    const b = Object.assign({}, locked);
+    const cost = (x) => Object.keys(x).reduce((s, c) => s + (c === 'form' ? 0 : price(c, x[c])), 0);
+    const value = (x) => free.reduce((s, c) => s + (x[c] ? WEIGHT[c] * itemScore(c, x[c], items[c]) : 0), 0);
+    const byPrice = (c) => items[c].slice().sort((a, z) => price(c, a) - price(c, z));
+
+    // Fyll fria kategorier med billigaste giltiga alternativ, i beroendeordning.
+    function repair(x, keep) {
+      const order = ['form', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
+      for (const c of order) {
+        if (!free.includes(c) || c === keep) continue;
+        const bad = !x[c] || conflicts(c, x[c], x).length;
+        if (!bad) continue;
+        delete x[c];
+        const pick = byPrice(c).find((it) => !conflicts(c, it, x).length && (c !== 'psu' || valid(Object.assign({}, x, { psu: it })))
+          && (c !== 'cooler' || !x.cpu || it.tdpMax >= x.cpu.tdp));
+        if (!pick) return false;
+        x[c] = pick;
+      }
+      // Nätaggregat/kylare kan behöva bytas när CPU/GPU byts
+      for (const c of ['cooler', 'psu']) {
+        if (valid(x) || !free.includes(c) || c === keep) continue;
+        const pick = byPrice(c).find((it) => valid(Object.assign({}, x, { [c]: it })));
+        if (pick) x[c] = pick;
+      }
+      return valid(x) && categories.every((c) => x[c.id]);
+    }
+
+    if (!b.form) b.form = items.form[0];
+    if (!repair(b)) return { build: b, total: cost(b), ok: false, impossible: true };
+    if (cost(b) > budget) return { build: b, total: cost(b), ok: false };
+
+    // Välj först bästa CPU + GPU-par vars billigaste kompletta bygge ryms (med ~12 % kvar till kvalitetsdelar).
+    const cpus = free.includes('cpu') ? items.cpu : [b.cpu];
+    const gpus = free.includes('gpu') ? items.gpu : [b.gpu];
+    let bestPair = null;
+    for (const reserve of [0.88, 1]) {
+      for (const cpu of cpus) for (const gpu of gpus) {
+        const x = Object.assign({}, locked, { form: b.form, cpu, gpu });
+        free.forEach((c) => { if (c !== 'cpu' && c !== 'gpu' && c !== 'form') delete x[c]; });
+        if (!repair(x, null) || x.cpu !== cpu || x.gpu !== gpu) continue;
+        if (cost(x) > budget * reserve) continue;
+        // Värde = snitt-FPS i 1440p (flaskhalsar räknas in automatiskt) + lite extra för fler kärnor
+        const v = estimateFps({ cpu, gpu }).reduce((t, g) => t + Math.log(g.fps[1]), 0) + parseInt(cpu.cores, 10) * 0.004;
+        if (!bestPair || v > bestPair.v || (v === bestPair.v && cost(x) < bestPair.c)) bestPair = { v, x, c: cost(x) };
+      }
+      if (bestPair) break;
+    }
+    if (bestPair) Object.keys(bestPair.x).forEach((c) => { b[c] = bestPair.x[c]; });
+
+    // Girig uppgradering: ta den uppgradering som ger mest värde per krona tills budgeten tar slut.
+    for (let guard = 0; guard < 200; guard++) {
+      const base = value(b), baseCost = cost(b);
+      let best = null;
+      for (const c of free) {
+        if (c === 'form') continue;
+        for (const it of items[c]) {
+          if (it === b[c]) continue;
+          if (itemScore(c, it, items[c]) <= itemScore(c, b[c], items[c])) continue;
+          const x = Object.assign({}, b, { [c]: it });
+          if (!repair(x, c)) continue;
+          const nc = cost(x);
+          if (nc > budget) continue;
+          const gain = value(x) - base;
+          if (gain <= 0) continue;
+          const ratio = gain / Math.max(50, nc - baseCost);
+          if (!best || ratio > best.ratio) best = { x, ratio };
+        }
+      }
+      if (!best) break;
+      Object.assign(b, best.x);
+    }
+    return { build: b, total: cost(b), ok: true };
+  }
+
+  const api = { issues, conflicts, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, RES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DC_COMPAT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

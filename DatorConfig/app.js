@@ -13,6 +13,8 @@
     active: 'form',     // aktiv kategori i blueprinten
     query: {},          // catId -> söktext
     sort: 'price',
+    budget: 20000,      // max budget (kr)
+    rgb: 'rainbow',     // RGB-färg i blueprinten
     showHidden: {},     // catId -> bool
     hover: null,        // { cat, id }
     summaryClosed: false,
@@ -20,11 +22,11 @@
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-    if (saved) Object.assign(state, { sel: saved.sel || {}, used: !!saved.used, sort: saved.sort || 'price' });
+    if (saved) Object.assign(state, { sel: saved.sel || {}, used: !!saved.used, sort: saved.sort || 'price', budget: saved.budget || 20000, rgb: saved.rgb || 'rainbow' });
     if (state.sel.form) state.open = state.active = nextOpenCat() || 'form';
   } catch { /* privat läge */ }
 
-  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ sel: state.sel, used: state.used, sort: state.sort })); } catch { /* ignore */ } };
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ sel: state.sel, used: state.used, sort: state.sort, budget: state.budget, rgb: state.rgb })); } catch { /* ignore */ } };
 
   const $ = (id) => document.getElementById(id);
   const kr = (n) => `${new Intl.NumberFormat('sv-SE').format(n)} kr`;
@@ -36,13 +38,14 @@
     for (const [cat, id] of Object.entries(sel)) { const it = itemOf(cat, id); if (it) b[cat] = it; }
     return b;
   }
+  const shopUrl = (cat, item) => (cat === 'form' || !item.price ? null : item.url || `https://www.proshop.se/?s=${encodeURIComponent(item.name.replace(/\s*\(.*?\)\s*/g, ' ').trim())}`);
   const priceOf = (cat, item) => (state.used ? C.usedPrice(item, catById[cat]) : item.price);
   function nextOpenCat() { return categories.find((c) => !state.sel[c.id])?.id; }
 
   // --- specifikationsrad per kategori ---
   const specs = {
     form: (i) => (i.ff === 'ATX' ? ['305 × 244 mm moderkort', 'Mellan-/fulltower'] : ['244 × 244 mm moderkort', 'Kompakt chassi']),
-    case: (i) => [i.ff, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, `Radiator ≤ ${i.maxRad} mm`],
+    case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, `Radiator ≤ ${i.maxRad} mm`],
     mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
     cpu: (i) => [i.socket, `${i.cores} kärnor/trådar`, `${i.tdp} W`, i.igpu ? 'Integrerad grafik' : 'Ingen iGPU', i.boxCooler ? 'Kylare ingår' : null],
     cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
@@ -81,7 +84,7 @@
       const scored = all.map((it) => ({ it, why: cat.id === 'form' ? [] : C.conflicts(cat.id, it, b) }));
       const ok = scored.filter((s) => !s.why.length);
       const hidden = scored.filter((s) => s.why.length);
-      const match = (s) => !q || `${s.it.name} ${s.it.brand} ${specList(cat.id, s.it).join(' ')}`.toLowerCase().includes(q);
+      const match = (s) => { if (!q) return true; const hay = `${s.it.name} ${s.it.brand} ${specList(cat.id, s.it).join(' ')}`.toLowerCase(); return hay.includes(q) || hay.replace(/[\s-]/g, '').includes(q.replace(/[\s-]/g, '')); };
       const sorter = (a, c) => (state.sort === 'name' ? a.it.name.localeCompare(c.it.name, 'sv') : state.sort === 'price-desc' ? priceOf(cat.id, c.it) - priceOf(cat.id, a.it) : priceOf(cat.id, a.it) - priceOf(cat.id, c.it));
       const shown = ok.filter(match).sort(sorter);
       const hiddenShown = state.showHidden[cat.id] ? hidden.filter(match).sort(sorter) : [];
@@ -196,6 +199,7 @@
         <div><h3 class="bad">Mindre bra</h3><ul>${it.bad.filter((x) => x !== '—').map((g) => `<li>${esc(g)}</li>`).join('') || '<li>Inget att anmärka</li>'}</ul></div>
       </div>
       ${warns.map((w) => `<p class="ib-warn ${w.level}">⚠ ${esc(w.msg)}</p>`).join('')}
+      ${shopUrl(cat.id, it) ? `<a class="ib-shop" href="${esc(shopUrl(cat.id, it))}" target="_blank" rel="noopener">Se på Proshop ↗</a>` : ''}
       ${state.used && usedTips[cat.id] ? `<p class="ib-tip">💡 ${esc(usedTips[cat.id])}</p>` : ''}`;
   }
 
@@ -208,10 +212,12 @@
     const count = priced.filter((c) => b[c.id]).length;
     const segs = priced.filter((c) => b[c.id] && priceOf(c.id, b[c.id]) > 0)
       .map((c, i) => `<span class="seg seg-${i % 6}" style="flex:${priceOf(c.id, b[c.id])}" title="${esc(c.name)}: ${kr(priceOf(c.id, b[c.id]))}"></span>`).join('');
-    $('budget').innerHTML = `
+    const over = total > state.budget;
+    $('budget-max').textContent = kr(state.budget);
+    $('budget-info').innerHTML = `
       <div class="budget-row"><span>Total budget ${state.used ? '(begagnat)' : '(nytt)'}</span><span>${count}/${priced.length} delar</span></div>
-      <div class="budget-total">ca ${kr(total)}</div>
-      <div class="budget-bar">${segs || '<span class="seg seg-empty" style="flex:1"></span>'}</div>
+      <div class="budget-total ${over ? 'is-over' : ''}">ca ${kr(total)} <small>${over ? `${kr(total - state.budget)} över` : `${kr(state.budget - total)} kvar`}</small></div>
+      <div class="budget-bar" style="--fill:${Math.min(100, (total / state.budget) * 100)}%">${segs || '<span class="seg seg-empty" style="flex:1"></span>'}</div>
       ${state.used && totalNew > total ? `<div class="budget-save">Du sparar ca ${kr(totalNew - total)} jämfört med nytt (${kr(totalNew)})</div>` : '<div class="budget-save muted">Priserna är ungefärliga svenska butikspriser inkl. moms</div>'}`;
 
     const warns = C.issues(b);
@@ -245,10 +251,41 @@
     box.querySelector('.sb-close').addEventListener('click', () => { state.summaryClosed = true; renderSummary(); });
   }
 
+  // ---------------- FPS ----------------
+  function renderFps() {
+    const b = build();
+    const rows = C.estimateFps(b);
+    const box = $('fps-box');
+    box.hidden = !rows || state.fpsClosed;
+    if (box.hidden) return;
+    const tier = (f) => (f >= 144 ? 'hi' : f >= 60 ? 'ok' : f >= 30 ? 'lo' : 'bad');
+    box.innerHTML = `<button type="button" class="sb-close" aria-label="Stäng FPS-rutan">×</button>
+      <div class="ib-kicker">▶ UNGEFÄRLIG FPS</div>
+      <table class="fps"><thead><tr><th>Spel</th>${C.RES.map((r) => `<th>${r.id}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td>${r.fps.map((f) => `<td class="fps-${tier(f)}">${f}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="fps-note">Höga inställningar, utan DLSS/FSR och frame generation. Grov uppskattning.</p>`;
+    box.querySelector('.sb-close').addEventListener('click', () => { state.fpsClosed = true; renderFps(); });
+  }
+
+  // ---------------- Automatval ----------------
+  function autoPick() {
+    const locked = build();
+    const free = categories.filter((c) => !locked[c.id]);
+    if (!free.length) { toast('Alla delar är redan valda – rensa någon kategori för att låta mig välja.'); return; }
+    const res = C.autoFill(items, categories, locked, state.budget, priceOf);
+    if (res.impossible) { toast('Hittar ingen kombination som passar dina låsta val.'); return; }
+    if (!res.ok) { toast(`Budgeten räcker inte – billigaste kompletta bygget kostar ca ${kr(res.total)}.`); return; }
+    for (const c of free) state.sel[c.id] = res.build[c.id].id;
+    state.summaryClosed = false; state.fpsClosed = false;
+    state.active = 'gpu'; state.open = null;
+    save(); renderAll();
+    toast(`Valde ${free.length} delar · totalt ca ${kr(res.total)} av ${kr(state.budget)}`);
+  }
+
   // ---------------- Blueprint ----------------
   function renderBlueprint() {
     const b = build();
-    const names = Object.fromEntries(categories.map((c) => [c.id, { cat: c.name, item: b[c.id] ? b[c.id].name : 'Ej vald' }]));
+    const names = Object.fromEntries(categories.map((c) => [c.id, { cat: c.name, item: b[c.id] ? b[c.id].name : 'Ej vald', url: b[c.id] ? shopUrl(c.id, b[c.id]) : null }]));
     if (state.hover) {
       const h = itemOf(state.hover.cat, state.hover.id);
       if (h) { b[state.hover.cat] = h; names[state.hover.cat].item = h.name; }
@@ -259,10 +296,12 @@
       renderAll();
       const el = document.querySelector(`.cat-head[data-cat="${state.open}"]`);
       if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
+    }, { rgb: state.rgb });
+    const anyRgb = b.rgb && b.rgb.price || b.fans && b.fans.argb || b.ram && b.ram.rgb;
+    $('rgb-picker').hidden = !anyRgb;
   }
 
-  function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); }
+  function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); renderFps(); }
 
   let toastTimer;
   function toast(msg) {
@@ -302,6 +341,20 @@
   });
   list.addEventListener('mouseleave', () => setHover(null));
   list.addEventListener('focusin', (e) => { const item = e.target.closest('.item'); if (item) setHover({ cat: item.dataset.cat, id: item.dataset.id }); });
+
+  const slider = $('budget-slider');
+  slider.value = state.budget;
+  slider.addEventListener('input', () => { state.budget = Number(slider.value); save(); renderBudget(); });
+  $('auto-btn').addEventListener('click', autoPick);
+  const picker = $('rgb-picker');
+  picker.querySelectorAll('button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.rgb === state.rgb);
+    btn.addEventListener('click', () => {
+      state.rgb = btn.dataset.rgb; save();
+      picker.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === btn));
+      renderBlueprint();
+    });
+  });
 
   $('used-toggle').checked = state.used;
   $('used-toggle').addEventListener('change', (e) => { state.used = e.target.checked; save(); renderAll(); });

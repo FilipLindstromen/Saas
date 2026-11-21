@@ -38,4 +38,22 @@ const cheap = { form: get('form', 'matx'), case: get('case', 'mt-air100'), mobo:
   psu: get('psu', 'bq-sp10-550'), fans: get('fans', 'none'), rgb: get('rgb', 'none') };
 const a2 = C.analyze(cheap);
 assert.strictEqual(a2.pros.length, 3); assert.strictEqual(a2.cons.length, 3);
-console.log('ok', a, a2);
+// FPS: CPU-flaskhals – RTX 5090 med i3 ska inte slå 5090 med 9800X3D i 1080p
+const f1 = C.estimateFps({ cpu: get('cpu', 'i3-12100f'), gpu: get('gpu', 'rtx5090') });
+const f2 = C.estimateFps({ cpu: get('cpu', 'r7-9800x3d'), gpu: get('gpu', 'rtx5090') });
+assert(f1[0].fps[0] < f2[0].fps[0]);
+assert.strictEqual(C.estimateFps({ cpu: get('cpu', 'r5-7600') }), null);
+
+// Automatval: håller budget, ger giltigt bygge, rör inte låsta val
+const priceFn = (c, i) => i.price;
+for (const budget of [12000, 20000, 35000]) {
+  const locked = { form: get('form', 'matx'), case: get('case', 'dc-cg380') };
+  const r = C.autoFill(items, categories, locked, budget, priceFn);
+  assert(r.ok, 'autofill ' + budget);
+  assert(r.total <= budget);
+  assert.strictEqual(r.build.case.id, 'dc-cg380');
+  assert.deepStrictEqual(C.issues(r.build).filter((i) => i.level === 'error'), []);
+  assert(categories.every((c) => r.build[c.id]));
+}
+assert(!C.autoFill(items, categories, {}, 3000, priceFn).ok);
+console.log('ok');
