@@ -28,7 +28,7 @@ export function buildPrompt(sel, rgbMode) {
   const gpu = get('gpu'), storage = get('storage'), psu = get('psu'), fans = get('fans'), rgb = get('rgb');
   if (!form || !pc) return null;
   const color = RGB_NAMES[rgbMode] || RGB_NAMES.rainbow;
-  const hasRgb = (rgb && rgb.price) || (fans && fans.argb) || (ram && ram.rgb);
+  const hasRgb = (rgb && rgb.price) || (fans && fans.argb) || (ram && ram.rgb) || (cooler && cooler.rgb);
   const [h, w, d] = pc.dims || [];
   const lines = [
     'Photorealistic studio product photograph of a fully assembled custom gaming desktop PC.',
@@ -36,8 +36,8 @@ export function buildPrompt(sel, rgbMode) {
     'Camera: three-quarter view from the front-left, slightly above, showing the glass side panel and the whole interior. Case standing upright on a dark desk, soft studio lighting, dark background, shallow depth of field, sharp focus on the hardware.',
     mobo ? `Motherboard: ${mobo.name} (${mobo.ff}), mounted vertically.` : '',
     cooler ? (cooler.kind === 'aio'
-      ? `CPU cooling: ${cooler.name}, an all-in-one liquid cooler with the pump block on the CPU and a ${cooler.rad} mm radiator mounted at the top of the case, tubes running to the pump.`
-      : `CPU cooling: ${cooler.name}, a tower air cooler about ${cooler.height} mm tall on the CPU.`) : '',
+      ? `CPU cooling: ${cooler.name}, an all-in-one liquid cooler with the pump block on the CPU and a ${cooler.rad} mm radiator mounted at the top of the case, tubes running to the pump${cooler.rgb ? ', with an RGB-lit pump head and ARGB radiator fans' : ''}.`
+      : `CPU cooling: ${cooler.name}, a tower air cooler about ${cooler.height} mm tall on the CPU${cooler.rgb ? ' with an ARGB fan' : ''}.`) : '',
     cpu ? `Processor: ${cpu.name} (hidden under the cooler).` : '',
     ram ? `Memory: ${ram.sticks} sticks of ${ram.name}${ram.rgb ? ' with RGB light bars' : ' with plain heatspreaders'}.` : '',
     gpu && !gpu.integrated ? `Graphics card: ${gpu.name}, about ${gpu.length} mm long with ${gpu.length >= 285 ? 'three' : 'two'} fans, installed horizontally in the top PCIe slot.` : 'No graphics card installed – the PCIe slots are empty.',

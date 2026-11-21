@@ -129,7 +129,7 @@
     else if (ff(b) === 'ATX') add(cons, 2, 'Stort chassi tar plats på eller under skrivbordet');
     if (b.mobo && /WiFi/i.test(b.mobo.name)) add(pros, 2, 'Inbyggt WiFi – ingen nätverkskabel behövs');
     else if (b.mobo) add(cons, 3, 'Inget inbyggt WiFi – kräver kabel eller USB-adapter');
-    const rgbCount = (b.rgb && b.rgb.price ? 1 : 0) + (b.fans && b.fans.argb ? 1 : 0) + (b.ram && b.ram.rgb ? 1 : 0);
+    const rgbCount = (b.rgb && b.rgb.price ? 1 : 0) + (b.fans && b.fans.argb ? 1 : 0) + (b.ram && b.ram.rgb ? 1 : 0) + (b.cooler && b.cooler.rgb ? 1 : 0);
     if (rgbCount >= 2) add(pros, 3, 'Ordentligt med RGB – ser riktigt bra ut');
     if (b.fans && b.fans.count === 0) add(cons, 2, 'Inga extra fläktar – luftflödet beror helt på chassit');
 

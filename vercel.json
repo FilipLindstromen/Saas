@@ -2,5 +2,17 @@
   "buildCommand": "npm run build",
   "outputDirectory": "deploy",
   "installCommand": "npm install",
-  "framework": null
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/DatorConfig/api/render",
+      "destination": "/api/datorconfig-render"
+    }
+  ],
+  "functions": {
+    "api/datorconfig-render.mjs": {
+      "maxDuration": 120,
+      "includeFiles": "DatorConfig/{data.js,api/render.mjs}"
+    }
+  }
 }

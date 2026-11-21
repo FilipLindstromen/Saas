@@ -147,10 +147,14 @@
     const co = build.cooler;
     if (co && co.kind === 'aio') {
       onBoard('cooler', LY.sx - 3, LY.sy - 3, 22, 50, 50, 26, { face: circ(25, 25, 20) + circ(25, 25, 10, 'hl'), edge: rect(0, 0, 50, 26) });
+      // Pumpens topp (mot glaset) – RGB-ring
+      if (co.rgb) lights.push({ kind: 'ring', plane: 'front', o: [BX + LY.sx - 3, BY + 22 + 26, Zt - (LY.sy - 3)], cx: 25, cy: 25, r: 20, i: 0 });
       const rw = Math.min(co.rad, D - 60);
       let rt = rect(0, 0, rw, 120) + stripes(rw, 120, 30, true);
       for (let i = 0; i < Math.round(rw / 120); i++) rt += fan(60 + i * 120, 60, 52);
-      add('cooler', { x: 30, y: Math.max(14, (W - 120) / 2), z: H - 34, w: rw, d: 120, h: 27, top: rt, front: rect(0, 0, rw, 27) });
+      const ry = Math.max(14, (W - 120) / 2);
+      add('cooler', { x: 30, y: ry, z: H - 34, w: rw, d: 120, h: 27, top: rt, front: rect(0, 0, rw, 27) });
+      if (co.rgb) for (let i = 0; i < Math.round(rw / 120); i++) lights.push({ kind: 'ring', plane: 'top', o: [30, ry, H - 7], cx: 60 + i * 120, cy: 60, r: 52, i: i + 1 });
     } else {
       const hh = Math.min(co ? co.height : 150, W - 40);
       onBoard('cooler', LY.sx - 8, Math.max(0, LY.sy - 40), 22, 60, Math.min(124, LY.py - 4), hh, {
@@ -158,6 +162,9 @@
         edge: rect(0, 0, Math.min(124, LY.py - 4), hh) + (hh > 60 ? fan(Math.min(124, LY.py - 4) / 2, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
         top: stripes(60, hh, 6, true),
       });
+      // Luftkylarens fläkt (framåt) – RGB-ring
+      const dd = Math.min(124, LY.py - 4);
+      if (co && co.rgb && hh > 60) lights.push({ kind: 'ring', plane: 'side', o: [BX + LY.sx - 8 + 60, BY + 22, Zt - Math.max(0, LY.sy - 40)], cx: hh / 2, cy: dd / 2, r: Math.min(56, hh / 2 - 4), i: 2 });
     }
 
     // --- Chassifläktar i fronten ---
@@ -223,7 +230,10 @@
     if (!lights.length) return '';
     let s = '';
     lights.forEach((l) => {
-      if (l.kind === 'fan') {
+      if (l.kind === 'ring') {
+        const m = { side: mSide, front: mFront, top: mTop }[l.plane];
+        s += `<g transform="${m(P(l.o[0], l.o[1], l.o[2]))}">${ring(l.cx, l.cy, l.r, l.i)}</g>`;
+      } else if (l.kind === 'fan') {
         const r = l.s * 0.44;
         s += `<g transform="${mSide(P(l.x, l.y, l.z))}">${ring(l.s / 2, l.s / 2, r, l.i)}</g>`;
       } else {

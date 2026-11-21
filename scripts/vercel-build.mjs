@@ -88,6 +88,13 @@ for (const dir of ["conversation-generator", "VSLWriter", "Portfolio", "SpellMas
   if (existsSync(src)) copyRecursive(src, path.join(DEPLOY, dir));
 }
 
+// Dator Config: explicit file list (tests, dev server and API source stay out).
+// Its /DatorConfig/api/render endpoint is api/datorconfig-render.mjs (see vercel.json).
+mkdirSync(path.join(DEPLOY, "DatorConfig"), { recursive: true });
+for (const file of ["index.html", "style.css", "app.js", "data.js", "compat.js", "blueprint.js", "icon.svg"]) {
+  cpSync(path.join(ROOT, "DatorConfig", file), path.join(DEPLOY, "DatorConfig", file));
+}
+
 // BrainDump landing (links to separate BrainDump Vercel project)
 const braindumpUrl = process.env.BRAINDUMP_APP_URL || "https://saas-silk-tau.vercel.app";
 let landing = readFileSync(path.join(docs, "brain-dump-landing.html"), "utf8");

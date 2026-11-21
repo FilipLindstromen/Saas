@@ -48,7 +48,7 @@
     case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, i.maxRad ? `Radiator ≤ ${i.maxRad} mm` : 'Ingen radiator', i.psu === 'SFX' ? 'Kräver SFX-nätagg.' : null],
     mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
     cpu: (i) => [i.socket, `${i.cores} kärnor/trådar`, `${i.tdp} W`, i.igpu ? 'Integrerad grafik' : 'Ingen iGPU', i.boxCooler ? 'Kylare ingår' : null],
-    cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
+    cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.rgb ? 'ARGB' : null, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
     ram: (i) => [i.type, `${i.size} GB`, `${i.sticks} st`, `${i.speed} MT/s`, i.rgb ? 'RGB' : null],
     gpu: (i) => (i.integrated ? ['Kräver CPU med grafik'] : [`${i.vram} GB VRAM`, `${i.length} mm`, `${i.tdp} W`]),
     storage: (i) => [i.kind === 'SATA' ? 'SATA 2,5"' : `NVMe PCIe ${i.gen}.0`, i.size >= 1000 ? `${i.size / 1000} TB` : `${i.size} GB`],
@@ -288,7 +288,7 @@
     const dlg = $('gen-dialog'), stage = $('gen-stage'), dl = $('gen-download');
     if (!state.sel.form || !state.sel.case) { toast('Välj formfaktor och chassi först'); return; }
     if (!dlg.open) dlg.showModal();
-    const anyRgb = (() => { const b = build(); return (b.rgb && b.rgb.price) || (b.fans && b.fans.argb) || (b.ram && b.ram.rgb); })();
+    const anyRgb = (() => { const b = build(); return (b.rgb && b.rgb.price) || (b.fans && b.fans.argb) || (b.ram && b.ram.rgb) || (b.cooler && b.cooler.rgb); })();
     const key = JSON.stringify([state.sel, anyRgb ? state.rgb : null]);
     const show = (src) => {
       stage.innerHTML = `<img src="${src}" alt="AI-genererad bild av den valda datorn" />`;
@@ -326,7 +326,7 @@
       const el = document.querySelector(`.cat-head[data-cat="${state.open}"]`);
       if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }, { rgb: state.rgb });
-    const anyRgb = b.rgb && b.rgb.price || b.fans && b.fans.argb || b.ram && b.ram.rgb;
+    const anyRgb = b.rgb && b.rgb.price || b.fans && b.fans.argb || b.ram && b.ram.rgb || b.cooler && b.cooler.rgb;
     $('rgb-picker').hidden = !anyRgb;
     $('gen-btn').disabled = !(state.sel.form && state.sel.case);
     $('gen-btn').title = $('gen-btn').disabled ? 'Välj formfaktor och chassi först' : 'Skapa en realistisk AI-bild av bygget';

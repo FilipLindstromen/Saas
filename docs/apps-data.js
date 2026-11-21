@@ -87,6 +87,7 @@ window.SAAS_APPS_CATALOG = [
     description: 'Side projects and demos',
     apps: [
       { name: 'Crime Scene', href: 'CrimeScene/', icon: 'crime-scene.svg' },
+      { name: 'Dator Config', href: 'DatorConfig/', icon: 'dator-config.svg' },
     ],
   },
 ]
