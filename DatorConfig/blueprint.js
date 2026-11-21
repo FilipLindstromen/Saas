@@ -189,12 +189,12 @@
       const res = [];
       for (let i = 0; i < n; i++) {
         if (pos === 'front') {
-          const z = H - 30 - s - i * (s + 8);
-          if (z < 6) break;
+          const z = H - 12 - s - i * (s + 6);
+          if (z < 2) break;
           res.push({ b: { x: D - thick - 7, y: Math.max(CH + 6, CH + (W - CH - s) / 2), z, w: thick, d: s, h: s }, face: 'side' });
         } else if (pos === 'side') {
-          const z = H - 30 - s - i * (s + 8);
-          if (z < 6) break;
+          const z = H - 12 - s - i * (s + 6);
+          if (z < 2) break;
           res.push({ b: { x: D - s - 14, y: CH + 2, z, w: s, d: thick, h: s }, face: 'front' });
         } else {                                  // bottom / top: liggande rad från fronten och bakåt
           const x = D - 14 - (s + 8) * (i + 1);
@@ -220,16 +220,17 @@
         // slå ihop till en lång radiator
         const xs = slots.map((s) => s.b), b0 = xs[0];
         const rb = Object.assign({}, b0);
-        if (f === 'top') { rb.x = Math.min(...xs.map((b) => b.x)); rb.w = xs.length * 128 - 8; }
-        else { rb.z = Math.min(...xs.map((b) => b.z)); rb.h = xs.length * 128 - 8; }
+        if (f === 'top') { rb.x = Math.min(...xs.map((b) => b.x)); rb.w = Math.max(...xs.map((b) => b.x + b.w)) - rb.x; }
+        else { rb.z = Math.min(...xs.map((b) => b.z)); rb.h = Math.max(...xs.map((b) => b.z + b.h)) - rb.z; }
+        const stride = xs.length > 1 ? (f === 'top' ? rb.w - 120 : rb.h - 120) / (xs.length - 1) : 0;
         let det = '';
         const len = f === 'top' ? rb.w : rb.h;
-        for (let i = 0; i < xs.length; i++) det += f === 'top' ? fan(60 + i * 128, 60, 52) : (f === 'side' ? fan(60, 60 + i * 128, 52) : fan(60, 60 + i * 128, 52));
+        for (let i = 0; i < xs.length; i++) det += f === 'top' ? fan(60 + i * stride, 60, 52) : fan(60, 60 + i * stride, 52);
         const plate = f === 'top' ? rect(0, 0, len, 120) + stripes(len, 120, 30, true) : rect(0, 0, 120, len) + stripes(120, len, 30, false);
         add('cooler', Object.assign(rb, { [f]: plate + det }));
         if (co.rgb) xs.forEach((b, i) => {
           const o = faceOrigin(rb, f);
-          lights.push({ kind: 'ring', plane: f, o, cx: f === 'top' ? 60 + i * 128 : 60, cy: f === 'top' ? 60 : 60 + i * 128, r: 52, i: i + 1 });
+          lights.push({ kind: 'ring', plane: f, o, cx: f === 'top' ? 60 + i * stride : 60, cy: f === 'top' ? 60 : 60 + i * stride, r: 52, i: i + 1 });
         });
       }
     } else {
