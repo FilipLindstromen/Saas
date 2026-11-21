@@ -71,45 +71,70 @@
 
   const DEFAULT_DIMS = { ATX: [470, 225, 450], mATX: [420, 210, 400], ITX: [340, 185, 330] };
 
+  // Chassits layout (från data.js `layout`, annars rimliga standardvärden):
+  //   psu:   'bottom' (bak nere, under shroud) | 'rear-chamber' (bakom moderkortsbrickan) | 'front' (fram nere) | 'top' (fram uppe)
+  //   fans:  intagsplatser i prioritetsordning: 'front' | 'side' (lodrät kolumn mot glaset) | 'bottom' | 'top'
+  //   rad:   'top' | 'side' | 'front' – var en AIO-radiator monteras
+  //   front: 'mesh' | 'glass' | 'solid'
+  //   gpu:   'normal' | 'riser' (parallellt med moderkortet, t.ex. sandwich-ITX)
+  //   chamber: bakre kammarens djup i mm (för 'rear-chamber')
+  function caseLayout(pc, H, L) {
+    const lay = Object.assign({ fans: ['front'], rad: 'top', front: 'mesh', gpu: 'normal' }, (pc && pc.layout) || {});
+    if (!lay.psu) lay.psu = H - L - 60 >= 100 ? 'bottom' : 'front';
+    if (lay.psu === 'rear-chamber' && !lay.chamber) lay.chamber = 80;
+    return lay;
+  }
+
   function scene(build) {
     const form = build.form ? build.form.ff : 'ATX';
     const LY = LAYOUT[form] || LAYOUT.ATX;
     const { L, BW } = LY;
     const [H, W, D] = (build.case && build.case.dims) || DEFAULT_DIMS[form];
+    const lay = caseLayout(build.case, H, L);
     const out = [];
     const add = (cat, b) => out.push(Object.assign({ cat }, b));
-    const lights = [];   // { kind, html } – ritas i ljuslagret ovanpå
+    const lights = [];
 
-    // Moderkortet: I/O-kanten mot bakpanelen, toppen en bit under taket.
-    const BX = 18, BY = 14;
+    // Bakre kammare (dual chamber): moderkortsbrickan flyttas in, nätaggregatet hamnar bakom den.
+    const CH = lay.psu === 'rear-chamber' ? Math.min(lay.chamber, W * 0.45) : 0;
+    const BX = 18, BY = CH + 14;
     const Zt = Math.min(H - 45, Math.max(L + 110, H - 60));
-    // Lägg en låda relativt moderkortet: u längs kortets bredd, v nedåt från kortets topp, t ut från kortet.
     const onBoard = (cat, u, v, t, wu, dv, ht, det = {}) => add(cat, {
       x: BX + u, y: BY + t, z: Zt - v - dv, w: wu, d: ht, h: dv,
       front: det.face, side: det.edge ? swap(det.edge) : undefined, top: det.top,
     });
 
-    // --- Moderkortsbricka (chassits högra sidopanel) ---
+    // --- Moderkortsbricka ---
     let tray = rect(10, 10, D - 20, H - 20) + rect(BX + LY.sx - 15, H - Zt + LY.sy - 15, 74, 74);
     for (let i = 0; i < 3; i++) if (BX + BW + 32 < D - 40) tray += rect(BX + BW + 18, H - Zt + 30 + i * Math.min(80, L / 3), 14, Math.min(46, L / 4), 'hl');
-    add('case', { x: 0, y: -10, z: 0, w: D, d: 10, h: H, front: tray, key: -1e6 });
+    add('case', { x: 0, y: CH - 10, z: 0, w: D, d: 10, h: H, front: tray, tray: true, key: -1e6 });
 
     // --- Moderkort ---
     onBoard('mobo', 0, 0, 0, BW, L, 4, { face: moboDetail(LY, build.mobo ? build.mobo.ramSlots : (form === 'ITX' ? 2 : 4)) });
 
-    // --- Nätaggregat: nere bak om det får plats, annars nere fram ---
+    // --- Nätaggregat ---
     const sfx = (build.psu && build.psu.sfx) || (build.case && build.case.psu === 'SFX');
-    const pw = sfx ? 125 : 150, pd = Math.min(sfx ? 100 : 150, W - 40), ph = sfx ? 63 : 86;
-    const psuBelow = Zt - L >= ph + 14;
-    const psuX = psuBelow ? 12 : D - pw - 25;
-    add('psu', { x: psuX, y: 14, z: 6, w: pw, d: pd, h: ph,
-      top: fan(pw / 2, pd / 2, Math.min(52, pd / 2 - 6)) + rect(4, 4, pw - 8, pd - 8),
-      front: rect(6, 8, pw - 12, ph - 16) + rect(14, 18, 60, 12, 'hl') });
+    const pw = sfx ? 125 : 150, ph = sfx ? 63 : 86;
+    let psuBox;
+    if (lay.psu === 'rear-chamber') {
+      // Stående bakom brickan: 86 mm tjockt mot sidopanelen
+      psuBox = { x: 20, y: Math.max(2, CH - 10 - ph - 2), z: 10, w: pw, d: Math.min(ph, CH - 12), h: sfx ? 100 : 150, key: -2e6 };
+    } else {
+      const pd = Math.min(sfx ? 100 : 150, W - CH - 30);
+      const px = lay.psu === 'bottom' ? 12 : D - pw - 30;
+      const pz = lay.psu === 'top' ? H - ph - 12 : 6;
+      psuBox = { x: px, y: CH + 14, z: pz, w: pw, d: pd, h: ph };
+    }
+    add('psu', Object.assign(psuBox, {
+      top: fan(psuBox.w / 2, psuBox.d / 2, Math.max(10, Math.min(52, psuBox.d / 2 - 6))) + rect(4, 4, psuBox.w - 8, psuBox.d - 8),
+      front: rect(6, 8, psuBox.w - 12, psuBox.h - 16) + rect(14, 18, 60, 12, 'hl'),
+    }));
 
     // --- Lagring ---
     const st = build.storage;
     if (st && st.kind === 'SATA') {
-      add('storage', { x: psuBelow ? Math.min(pw + 35, D - 140) : 30, y: 20, z: 6, w: 100, d: 70, h: 7, top: rect(5, 5, 90, 60) + rect(80, 25, 15, 20, 'hl') });
+      const sx = lay.psu === 'bottom' ? Math.min(pw + 35, D - 140) : 30;
+      add('storage', { x: sx, y: CH + 20, z: 6, w: 100, d: 70, h: 7, top: rect(5, 5, 90, 60) + rect(80, 25, 15, 20, 'hl') });
     } else {
       let chips = rect(0, 0, 80, 22) + rect(70, 6, 8, 10, 'hl');
       for (let i = 0; i < 3; i++) chips += rect(6 + i * 20, 4, 15, 14);
@@ -129,10 +154,20 @@
       if (ramRgb) lights.push({ x: BX + LY.rx + i * 13, y: BY + 8 + 34, z: Zt - LY.ry - 133, w: 6, d: 1, h: 133, kind: 'bar', i });
     }
 
-    // --- Grafikkort (backplaten uppåt, fläktarna nedåt, kanten mot glaset) ---
+    // --- Grafikkort ---
     const g = build.gpu;
     if (g && g.integrated) {
       onBoard('gpu', 18, LY.py, 4, BW - 39, 8, 2, { face: '' });
+    } else if (lay.gpu === 'riser') {
+      // Sandwich: kortet står parallellt med moderkortet på glassidan, fläktarna mot sidopanelen
+      const glen = g ? g.length : 300;
+      const along = glen <= D - 30;            // längs djupet om det får plats, annars på höjden
+      const gw = along ? glen : 125, gh = along ? 125 : Math.min(glen, H - 20);
+      const gy = Math.max(BY + 60, W - 52);
+      let ff = rect(0, 0, gw, gh);
+      const n = (along ? glen : gh) >= 285 ? 3 : 2;
+      for (let i = 0; i < n; i++) ff += along ? fan((gw / n) * (i + 0.5), gh / 2, Math.min(50, gw / n / 2 - 4)) : fan(gw / 2, (gh / n) * (i + 0.5), Math.min(50, gh / n / 2 - 4));
+      add('gpu', { x: along ? 12 : D - gw - 15, y: gy, z: along ? 10 : 10, w: gw, d: 45, h: gh, front: ff, top: rect(0, 0, gw, 45) });
     } else {
       const glen = Math.min(g ? g.length : 290, D - BX - 40);
       let edge = rect(0, 0, glen, 50) + rect(glen * 0.08, 18, glen * 0.5, 8, 'hl');
@@ -143,41 +178,87 @@
       });
     }
 
-    // --- CPU-kylare ---
+    // --- Fläktplatser: välj intagsplats, radiatorn får företräde ---
     const co = build.cooler;
-    if (co && co.kind === 'aio') {
+    const aio = co && co.kind === 'aio';
+    let fanPos = lay.fans[0] || 'front';
+    if (aio && lay.rad === fanPos) fanPos = lay.fans[1] || (fanPos === 'front' ? 'bottom' : 'front');
+
+    // En "fläktkolumn": n fläktar i en plats. Returnerar lådor + ljusplan.
+    function fanSlots(pos, n, s, thick = 25) {
+      const res = [];
+      for (let i = 0; i < n; i++) {
+        if (pos === 'front') {
+          const z = H - 30 - s - i * (s + 8);
+          if (z < 6) break;
+          res.push({ b: { x: D - thick - 7, y: Math.max(CH + 6, CH + (W - CH - s) / 2), z, w: thick, d: s, h: s }, face: 'side' });
+        } else if (pos === 'side') {
+          const z = H - 30 - s - i * (s + 8);
+          if (z < 6) break;
+          res.push({ b: { x: D - s - 14, y: CH + 2, z, w: s, d: thick, h: s }, face: 'front' });
+        } else {                                  // bottom / top: liggande rad från fronten och bakåt
+          const x = D - 14 - (s + 8) * (i + 1);
+          if (x < 10) break;
+          const z = pos === 'top' ? H - thick - 6 : 4;
+          res.push({ b: { x, y: Math.max(CH + 6, CH + (W - CH - s) / 2), z, w: s, d: s, h: thick }, face: 'top' });
+        }
+      }
+      return res;
+    }
+    const faceOrigin = (b, face) => (face === 'side' ? [b.x + b.w, b.y, b.z + b.h] : face === 'front' ? [b.x, b.y + b.d, b.z + b.h] : [b.x, b.y, b.z + b.h]);
+
+    // --- CPU-kylare ---
+    if (aio) {
       onBoard('cooler', LY.sx - 3, LY.sy - 3, 22, 50, 50, 26, { face: circ(25, 25, 20) + circ(25, 25, 10, 'hl'), edge: rect(0, 0, 50, 26) });
-      // Pumpens topp (mot glaset) – RGB-ring
       if (co.rgb) lights.push({ kind: 'ring', plane: 'front', o: [BX + LY.sx - 3, BY + 22 + 26, Zt - (LY.sy - 3)], cx: 25, cy: 25, r: 20, i: 0 });
-      const rw = Math.min(co.rad, D - 60);
-      let rt = rect(0, 0, rw, 120) + stripes(rw, 120, 30, true);
-      for (let i = 0; i < Math.round(rw / 120); i++) rt += fan(60 + i * 120, 60, 52);
-      const ry = Math.max(14, (W - 120) / 2);
-      add('cooler', { x: 30, y: ry, z: H - 34, w: rw, d: 120, h: 27, top: rt, front: rect(0, 0, rw, 27) });
-      if (co.rgb) for (let i = 0; i < Math.round(rw / 120); i++) lights.push({ kind: 'ring', plane: 'top', o: [30, ry, H - 7], cx: 60 + i * 120, cy: 60, r: 52, i: i + 1 });
+      // Radiatorn = en fläktkolumn med 27 mm tjocklek
+      const n = Math.round(co.rad / 120);
+      const radPos = lay.rad || 'top';
+      const slots = fanSlots(radPos, n, 120, 27);
+      if (slots.length) {
+        const f = slots[0].face;
+        // slå ihop till en lång radiator
+        const xs = slots.map((s) => s.b), b0 = xs[0];
+        const rb = Object.assign({}, b0);
+        if (f === 'top') { rb.x = Math.min(...xs.map((b) => b.x)); rb.w = xs.length * 128 - 8; }
+        else { rb.z = Math.min(...xs.map((b) => b.z)); rb.h = xs.length * 128 - 8; }
+        let det = '';
+        const len = f === 'top' ? rb.w : rb.h;
+        for (let i = 0; i < xs.length; i++) det += f === 'top' ? fan(60 + i * 128, 60, 52) : (f === 'side' ? fan(60, 60 + i * 128, 52) : fan(60, 60 + i * 128, 52));
+        const plate = f === 'top' ? rect(0, 0, len, 120) + stripes(len, 120, 30, true) : rect(0, 0, 120, len) + stripes(120, len, 30, false);
+        add('cooler', Object.assign(rb, { [f]: plate + det }));
+        if (co.rgb) xs.forEach((b, i) => {
+          const o = faceOrigin(rb, f);
+          lights.push({ kind: 'ring', plane: f, o, cx: f === 'top' ? 60 + i * 128 : 60, cy: f === 'top' ? 60 : 60 + i * 128, r: 52, i: i + 1 });
+        });
+      }
     } else {
-      const hh = Math.min(co ? co.height : 150, W - 40);
-      onBoard('cooler', LY.sx - 8, Math.max(0, LY.sy - 40), 22, 60, Math.min(124, LY.py - 4), hh, {
-        face: rect(0, 0, 60, Math.min(124, LY.py - 4)) + stripes(60, Math.min(124, LY.py - 4), 16, false),
-        edge: rect(0, 0, Math.min(124, LY.py - 4), hh) + (hh > 60 ? fan(Math.min(124, LY.py - 4) / 2, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
+      const hh = Math.min(co ? co.height : 150, W - CH - 40);
+      const dd = Math.min(124, LY.py - 4);
+      onBoard('cooler', LY.sx - 8, Math.max(0, LY.sy - 40), 22, 60, dd, hh, {
+        face: rect(0, 0, 60, dd) + stripes(60, dd, 16, false),
+        edge: rect(0, 0, dd, hh) + (hh > 60 ? fan(dd / 2, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
         top: stripes(60, hh, 6, true),
       });
-      // Luftkylarens fläkt (framåt) – RGB-ring
-      const dd = Math.min(124, LY.py - 4);
       if (co && co.rgb && hh > 60) lights.push({ kind: 'ring', plane: 'side', o: [BX + LY.sx - 8 + 60, BY + 22, Zt - Math.max(0, LY.sy - 40)], cx: hh / 2, cy: dd / 2, r: Math.min(56, hh / 2 - 4), i: 2 });
     }
 
-    // --- Chassifläktar i fronten ---
+    // --- Chassifläktar ---
     const fsz = build.fans && build.fans.size === 140 ? 140 : 120;
-    const fanCount = build.fans ? Math.min(Math.floor((H - 40) / (fsz + 8)), build.fans.count || 0, 3) : 3;
+    const want = build.fans ? Math.min(build.fans.count || 0, 3) : 3;
     const fanArgb = build.fans && build.fans.argb;
-    const fy = Math.max(6, (W - fsz) / 2);
-    for (let i = 0; i < fanCount; i++) {
-      const fz = H - 30 - fsz - i * (fsz + 8);
-      add('fans', { x: D - 32, y: fy, z: fz, w: 25, d: fsz, h: fsz, side: rect(0, 0, fsz, fsz) + fan(fsz / 2, fsz / 2, fsz * 0.44), top: rect(0, 0, 25, fsz) });
-      if (fanArgb) lights.push({ kind: 'fan', x: D - 7, y: fy, z: fz + fsz, s: fsz, i });
+    const slots = want ? fanSlots(fanPos, want, fsz) : [];
+    slots.forEach(({ b, face }, i) => {
+      const det = rect(0, 0, fsz, fsz) + fan(fsz / 2, fsz / 2, fsz * 0.44);
+      const edgeDet = face === 'side' ? { side: det, top: rect(0, 0, b.w, fsz) } : face === 'front' ? { front: det, top: rect(0, 0, fsz, b.d) } : { top: det };
+      add('fans', Object.assign({}, b, edgeDet));
+      if (fanArgb) lights.push({ kind: 'ring', plane: face, o: faceOrigin(b, face), cx: fsz / 2, cy: fsz / 2, r: fsz * 0.44, i });
+    });
+    if (!slots.length) {
+      const g0 = fanSlots(fanPos, 1, 120)[0] || fanSlots('front', 1, 120)[0];
+      const x = line(0, 0, 120, 120) + line(120, 0, 0, 120) + rect(0, 0, 120, 120);
+      add('fans', Object.assign({}, g0.b, g0.face === 'side' ? { w: 2, side: x } : g0.face === 'front' ? { d: 2, front: x } : { h: 2, top: x }));
     }
-    if (!fanCount) add('fans', { x: D - 32, y: fy, z: H - 30 - 120, w: 2, d: 120, h: 120, side: rect(0, 0, 120, 120) + line(0, 0, 120, 120) + line(120, 0, 0, 120) });
 
     // --- RGB-list längs fronten, på glassidan ---
     const rgbOn = build.rgb && build.rgb.price;
@@ -194,7 +275,7 @@
         + circ(16, 16, 3) + circ(D - 16, 16, 3) + circ(16, H - 16, 3) + circ(D - 16, H - 16, 3), key: 1e6 });
 
     out.forEach((b) => { if (b.key === undefined) b.key = (b.x + b.w / 2) + (b.y + b.d / 2) + (b.z + b.h / 2); });
-    return { boxes: out, lights, K: { H, W, D } };
+    return { boxes: out, lights, K: { H, W, D, front: lay.front, CH } };
   }
 
   // Bortre väggar: bakpanel (X=0) och golv (Z=0). Närmre: front (X=D) och tak (Z=H) – svagt fyllda så man ser in.
@@ -214,10 +295,11 @@
     const front = [c(D, 0, 0), c(D, W, 0), c(D, W, H), c(D, 0, H)];
     const roof = [c(0, 0, H), c(D, 0, H), c(D, W, H), c(0, W, H)];
     let mesh = '';
-    for (let i = 1; i < 16; i++) mesh += line(8, i * (H / 16), W - 8, i * (H / 16), 'mesh');
+    if (K.front === 'glass') mesh = line(20, H * 0.3, W * 0.6, 20, 'glare') + rect(6, 6, W - 12, H - 12);
+    else if (K.front !== 'solid') for (let i = 1; i < 16; i++) mesh += line(8, i * (H / 16), W - 8, i * (H / 16), 'mesh');
     let roofMesh = '';
     for (let i = 1; i < 10; i++) roofMesh += line(30 + i * ((D - 60) / 10), 12, 30 + i * ((D - 60) / 10), W - 12, 'mesh');
-    return poly(front, 'wall wall-near') + poly(roof, 'wall wall-near')
+    return poly(front, K.front === 'glass' ? 'wall wall-near wall-glass' : 'wall wall-near') + poly(roof, 'wall wall-near')
       + `<g class="detail" transform="${mSide(c(D, 0, H))}">${mesh}</g>`
       + `<g class="detail" transform="${mTop(c(0, 0, H))}">${roofMesh}</g>`
       + seg(c(0, 0, H), c(D, 0, H)) + seg(c(D, 0, H), c(D, W, H)) + seg(c(D, W, H), c(0, W, H)) + seg(c(0, W, H), c(0, 0, H))
@@ -303,7 +385,7 @@
     };
     boxes.forEach((b) => {
       if (b.glass && !frontDone) front();
-      out += `<g class="${cls(b.cat)}${b.glass ? ' glass' : ''}" data-cat="${b.cat}" tabindex="0" role="button" aria-label="${escapeXml(names[b.cat].cat)}">${box(b)}</g>`;
+      out += `<g class="${cls(b.cat)}${b.glass ? ' glass' : ''}${b.tray ? ' tray' : ''}" data-cat="${b.cat}" tabindex="0" role="button" aria-label="${escapeXml(names[b.cat].cat)}">${box(b)}</g>`;
     });
     if (!frontDone) front();
     out += '</g>';

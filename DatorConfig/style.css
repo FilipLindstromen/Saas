@@ -331,3 +331,8 @@ button, input, select { font: inherit; color: inherit; }
   .ib-cols { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .anchor-pulse, .scene.rgb-rainbow .rgb-light { animation: none; } * { transition: none !important; } }
+
+/* Chassilayout: genomskinlig moderkortsbricka (bakre kammare syns) och glasfront */
+.part.tray .face { fill-opacity: .55; }
+.case-shell .wall-glass { fill: rgba(140, 220, 235, .06); }
+.filter-why { margin: 4px 2px 0; font-size: 12px; color: var(--muted); }

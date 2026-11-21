@@ -68,6 +68,14 @@
     return issues(b).filter((i) => i.level === 'error' && i.cats.includes(cat)).map((i) => i.msg);
   }
 
+  // Vilka andra kategorier gör att en del inte passar? (för att förklara filtreringen)
+  function conflictCats(cat, item, build) {
+    const b = Object.assign({}, build, { [cat]: item });
+    const out = new Set();
+    issues(b).filter((i) => i.level === 'error' && i.cats.includes(cat)).forEach((i) => i.cats.forEach((c) => { if (c !== cat && b[c]) out.add(c); }));
+    return [...out];
+  }
+
   // Begagnatpris – avrundat till närmaste 50 kr, så som det brukar se ut på Blocket/Tradera.
   function usedPrice(item, category) {
     if (!item.price) return 0;
@@ -278,7 +286,7 @@
     return { build: b, total: cost(b), ok: true };
   }
 
-  const api = { issues, conflicts, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, RES };
+  const api = { issues, conflicts, conflictCats, powerDraw, recommendedWatt, usedPrice, analyze, estimateFps, autoFill, RES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DC_COMPAT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

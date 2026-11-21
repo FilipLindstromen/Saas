@@ -114,7 +114,7 @@
             </select></div>` : ''}
           <ul class="items">${shown.map((s) => row(s, false)).join('') || `<li class="empty">Inget matchar "${esc(q)}"</li>`}
             ${hiddenShown.map((s) => row(s, true)).join('')}</ul>
-          ${hidden.length ? `<button type="button" class="hidden-toggle" data-cat="${cat.id}">${state.showHidden[cat.id] ? 'Dölj' : 'Visa'} ${hidden.length} som inte passar ditt bygge</button>` : ''}
+          ${hidden.length ? `<button type="button" class="hidden-toggle" data-cat="${cat.id}">${state.showHidden[cat.id] ? 'Dölj' : 'Visa'} ${hidden.length} som inte passar ditt bygge</button><p class="filter-why">Filtreras av ditt val av ${esc(Object.entries(hidden.flatMap((h) => C.conflictCats(cat.id, h.it, b)).reduce((m, c) => ((m[c] = (m[c] || 0) + 1), m), {})).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([c]) => c).map((c) => catById[c].name.toLowerCase()).join(', '))} – rensa det för att se fler.</p>` : ''}
         </div>` : '';
 
       return `<section class="cat ${isOpen ? 'is-open' : ''} ${isLocked ? 'is-locked' : ''} ${selItem ? 'has-sel' : ''} ${state.active === cat.id ? 'is-active' : ''}">
