@@ -110,6 +110,14 @@
         "SpellMaster/server.cjs"
       ],
       "port": 4181
+    },
+    {
+      "name": "DatorConfig",
+      "runtimeExecutable": "C:\\nvm4w\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "DatorConfig/server.cjs"
+      ],
+      "port": 4191
     }
   ]
 }

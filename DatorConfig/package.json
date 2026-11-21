@@ -1,0 +1,10 @@
+{
+  "name": "dator-config",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PC builder with compatibility filtering and blueprint view",
+  "scripts": {
+    "dev": "node server.cjs",
+    "test": "node compat.test.cjs"
+  }
+}

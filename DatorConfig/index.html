@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b2a31" />
+  <meta name="description" content="Dator Config – bygg din dator, se den som blueprint och få ungefärlig budget för nytt eller begagnat." />
+  <title>Dator Config</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="panel-left" aria-label="Komponenter">
+      <header class="brand">
+        <div class="logo" aria-hidden="true">DC</div>
+        <div>
+          <h1>Dator Config</h1>
+          <p>Bygg din dator del för del</p>
+        </div>
+      </header>
+
+      <div class="controls">
+        <label class="toggle" title="Visa ungefärliga begagnatpriser (Blocket, Tradera, Sweclockers marknad)">
+          <input type="checkbox" id="used-toggle" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">Begagnat</span>
+        </label>
+        <button class="btn-ghost" id="reset-btn" type="button">Rensa bygge</button>
+      </div>
+
+      <nav class="cat-list" id="cat-list"></nav>
+
+      <footer class="budget" id="budget"></footer>
+    </aside>
+
+    <main class="panel-right" aria-label="Blueprint">
+      <div class="bp-head">
+        <span class="bp-tag">BLUEPRINT · <span id="bp-ff">—</span></span>
+        <span class="bp-meta" id="bp-meta"></span>
+      </div>
+      <svg id="blueprint" class="blueprint" role="img" aria-label="Sprängskiss av datorn"></svg>
+      <section class="info-box" id="info-box" aria-live="polite"></section>
+      <section class="summary-box" id="summary-box" hidden aria-live="polite"></section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="data.js"></script>
+  <script src="compat.js"></script>
+  <script src="blueprint.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

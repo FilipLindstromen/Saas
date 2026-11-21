@@ -1,0 +1,314 @@
+// Dator Config – app-logik: vänsterpanel, filtrering, info-ruta, budget och sammanfattning.
+(function () {
+  const { categories, items } = window.DC_DATA;
+  const C = window.DC_COMPAT;
+  const BP = window.DC_BLUEPRINT;
+  const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const STORE = 'datorconfig:v1';
+
+  const state = {
+    sel: {},            // catId -> itemId
+    used: false,
+    open: 'form',       // utfälld kategori
+    active: 'form',     // aktiv kategori i blueprinten
+    query: {},          // catId -> söktext
+    sort: 'price',
+    showHidden: {},     // catId -> bool
+    hover: null,        // { cat, id }
+    summaryClosed: false,
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (saved) Object.assign(state, { sel: saved.sel || {}, used: !!saved.used, sort: saved.sort || 'price' });
+    if (state.sel.form) state.open = state.active = nextOpenCat() || 'form';
+  } catch { /* privat läge */ }
+
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ sel: state.sel, used: state.used, sort: state.sort })); } catch { /* ignore */ } };
+
+  const $ = (id) => document.getElementById(id);
+  const kr = (n) => `${new Intl.NumberFormat('sv-SE').format(n)} kr`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const itemOf = (cat, id) => items[cat].find((i) => i.id === id);
+  function build(sel = state.sel) {
+    const b = {};
+    for (const [cat, id] of Object.entries(sel)) { const it = itemOf(cat, id); if (it) b[cat] = it; }
+    return b;
+  }
+  const priceOf = (cat, item) => (state.used ? C.usedPrice(item, catById[cat]) : item.price);
+  function nextOpenCat() { return categories.find((c) => !state.sel[c.id])?.id; }
+
+  // --- specifikationsrad per kategori ---
+  const specs = {
+    form: (i) => (i.ff === 'ATX' ? ['305 × 244 mm moderkort', 'Mellan-/fulltower'] : ['244 × 244 mm moderkort', 'Kompakt chassi']),
+    case: (i) => [i.ff, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, `Radiator ≤ ${i.maxRad} mm`],
+    mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
+    cpu: (i) => [i.socket, `${i.cores} kärnor/trådar`, `${i.tdp} W`, i.igpu ? 'Integrerad grafik' : 'Ingen iGPU', i.boxCooler ? 'Kylare ingår' : null],
+    cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
+    ram: (i) => [i.type, `${i.size} GB`, `${i.sticks} st`, `${i.speed} MT/s`, i.rgb ? 'RGB' : null],
+    gpu: (i) => (i.integrated ? ['Kräver CPU med grafik'] : [`${i.vram} GB VRAM`, `${i.length} mm`, `${i.tdp} W`]),
+    storage: (i) => [i.kind === 'SATA' ? 'SATA 2,5"' : `NVMe PCIe ${i.gen}.0`, i.size >= 1000 ? `${i.size / 1000} TB` : `${i.size} GB`],
+    psu: (i) => [`${i.watt} W`, i.rating, i.modular ? 'Modulärt' : 'Fasta kablar'],
+    fans: (i) => (i.count ? [`${i.size} mm`, `${i.count} st`, i.argb ? 'ARGB' : 'Utan RGB'] : ['—']),
+    rgb: (i) => (i.price ? [i.argb ? 'ARGB-header' : 'Egen kontroller'] : ['—']),
+  };
+  const specList = (cat, i) => specs[cat](i).filter(Boolean);
+
+  const usedTips = {
+    case: 'Chassin är billiga på Blocket men otympliga att frakta – hämta lokalt.',
+    mobo: 'Kolla att sockeln inte har böjda pins och att I/O-skölden följer med.',
+    cpu: 'Processorer håller i princip för evigt – ett av de tryggaste begagnatköpen.',
+    cooler: 'Se till att rätt monteringskit för din sockel följer med.',
+    ram: 'Tryggt begagnatköp – kör MemTest86 när du fått hem stickorna.',
+    gpu: 'Be om kvittot (garantin följer ofta med) och fråga om kortet använts till mining.',
+    storage: 'Be om en skärmdump från CrystalDiskInfo som visar hälsa och skriven data.',
+    psu: 'Köp helst nytt – ett slitet nätaggregat kan ta med sig resten av datorn.',
+    fans: 'Billigt begagnat – kontrollera att alla kablar och hubbar följer med.',
+    rgb: 'Kontrollera att kontroller och kablar följer med.',
+  };
+
+  // ---------------- Vänsterpanel ----------------
+  function renderList() {
+    const b = build();
+    const locked = !state.sel.form;
+    const html = categories.map((cat) => {
+      const selItem = b[cat.id];
+      const isOpen = state.open === cat.id;
+      const isLocked = locked && cat.id !== 'form';
+      const all = items[cat.id];
+      const q = (state.query[cat.id] || '').trim().toLowerCase();
+      const scored = all.map((it) => ({ it, why: cat.id === 'form' ? [] : C.conflicts(cat.id, it, b) }));
+      const ok = scored.filter((s) => !s.why.length);
+      const hidden = scored.filter((s) => s.why.length);
+      const match = (s) => !q || `${s.it.name} ${s.it.brand} ${specList(cat.id, s.it).join(' ')}`.toLowerCase().includes(q);
+      const sorter = (a, c) => (state.sort === 'name' ? a.it.name.localeCompare(c.it.name, 'sv') : state.sort === 'price-desc' ? priceOf(cat.id, c.it) - priceOf(cat.id, a.it) : priceOf(cat.id, a.it) - priceOf(cat.id, c.it));
+      const shown = ok.filter(match).sort(sorter);
+      const hiddenShown = state.showHidden[cat.id] ? hidden.filter(match).sort(sorter) : [];
+
+      const row = (s, disabled) => {
+        const it = s.it; const p = priceOf(cat.id, it); const sel = state.sel[cat.id] === it.id;
+        return `<li>
+          <button type="button" class="item ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}" data-cat="${cat.id}" data-id="${it.id}" ${disabled ? 'aria-disabled="true"' : ''} aria-pressed="${sel}">
+            <span class="item-main">
+              <span class="item-name">${esc(it.name)}</span>
+              <span class="item-specs">${specList(cat.id, it).map(esc).join(' · ')}</span>
+              ${disabled ? `<span class="item-why">⚠ ${esc(s.why[0])}</span>` : ''}
+            </span>
+            <span class="item-price">${cat.id === 'form' ? '' : p ? `ca ${kr(p)}` : '0 kr'}
+              ${state.used && it.price && cat.id !== 'form' ? `<s>${kr(it.price)}</s>` : ''}</span>
+          </button></li>`;
+      };
+
+      const body = isOpen && !isLocked ? `
+        <div class="cat-body">
+          ${all.length > 3 ? `<div class="search-row">
+            <input type="search" class="search" data-cat="${cat.id}" placeholder="Sök ${cat.name.toLowerCase()}…" value="${esc(state.query[cat.id] || '')}" aria-label="Sök ${esc(cat.name)}" />
+            <select class="sort" aria-label="Sortera">
+              <option value="price" ${state.sort === 'price' ? 'selected' : ''}>Pris ↑</option>
+              <option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Pris ↓</option>
+              <option value="name" ${state.sort === 'name' ? 'selected' : ''}>Namn</option>
+            </select></div>` : ''}
+          <ul class="items">${shown.map((s) => row(s, false)).join('') || `<li class="empty">Inget matchar "${esc(q)}"</li>`}
+            ${hiddenShown.map((s) => row(s, true)).join('')}</ul>
+          ${hidden.length ? `<button type="button" class="hidden-toggle" data-cat="${cat.id}">${state.showHidden[cat.id] ? 'Dölj' : 'Visa'} ${hidden.length} som inte passar ditt bygge</button>` : ''}
+        </div>` : '';
+
+      return `<section class="cat ${isOpen ? 'is-open' : ''} ${isLocked ? 'is-locked' : ''} ${selItem ? 'has-sel' : ''} ${state.active === cat.id ? 'is-active' : ''}">
+        <button type="button" class="cat-head" data-cat="${cat.id}" aria-expanded="${isOpen}" ${isLocked ? 'aria-disabled="true" title="Välj formfaktor först"' : ''}>
+          <span class="cat-icon" aria-hidden="true">${cat.icon}</span>
+          <span class="cat-text">
+            <span class="cat-name">${esc(cat.name)}${cat.required ? ' <em>välj först</em>' : ''}</span>
+            <span class="cat-sel">${selItem ? esc(selItem.name) : isLocked ? 'Välj ATX eller mATX först' : `${ok.length} alternativ`}</span>
+          </span>
+          <span class="cat-price">${selItem && cat.id !== 'form' ? kr(priceOf(cat.id, selItem)) : ''}</span>
+          <span class="chev" aria-hidden="true">${isLocked ? '🔒' : '›'}</span>
+        </button>${body}</section>`;
+    }).join('');
+    const list = $('cat-list');
+    const focused = document.activeElement && document.activeElement.classList.contains('search') ? document.activeElement.dataset.cat : null;
+    const pos = focused ? document.activeElement.selectionStart : 0;
+    const scroll = list.scrollTop;
+    list.innerHTML = html;
+    list.scrollTop = scroll;
+    if (focused) { const el = list.querySelector(`.search[data-cat="${focused}"]`); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
+  }
+
+  // ---------------- Val ----------------
+  function choose(cat, id) {
+    if (state.sel[cat] === id && cat !== 'form') { delete state.sel[cat]; }
+    else {
+      state.sel[cat] = id;
+      // Ändrad formfaktor kan göra tidigare val ogiltiga – ta bort dem
+      const removed = [];
+      let changed = true;
+      while (changed) {
+        changed = false;
+        const b = build();
+        for (const c of Object.keys(state.sel)) {
+          if (c === cat) continue;
+          if (C.conflicts(c, b[c], b).length) { removed.push(b[c].name); delete state.sel[c]; changed = true; break; }
+        }
+      }
+      if (removed.length) toast(`Togs bort eftersom de inte passar längre: ${removed.join(', ')}`);
+      const nxt = nextOpenCat();
+      if (nxt && cat !== nxt) { state.open = nxt; }
+    }
+    state.active = cat;
+    state.hover = null;
+    state.summaryClosed = false;
+    save();
+    renderAll();
+  }
+
+  function openCat(cat) {
+    if (!state.sel.form && cat !== 'form') { toast('Välj ATX eller mATX först'); state.open = 'form'; state.active = 'form'; renderAll(); return; }
+    state.open = state.open === cat ? null : cat;
+    state.active = cat;
+    renderAll();
+  }
+
+  // ---------------- Info-ruta ----------------
+  function renderInfo() {
+    const b = build();
+    const cat = catById[state.active] || catById.form;
+    const hov = state.hover && state.hover.cat === cat.id ? itemOf(cat.id, state.hover.id) : null;
+    const it = hov || b[cat.id];
+    const box = $('info-box');
+    if (!it) {
+      box.innerHTML = `<div class="ib-kicker">${cat.icon} ${esc(cat.name.toUpperCase())}</div>
+        <h2>Ingen vald</h2><p class="ib-desc">${esc(cat.desc)}</p>
+        <p class="ib-hint">Välj i listan till vänster – för musen över ett alternativ för att förhandsgranska.</p>`;
+      return;
+    }
+    const warns = C.issues(Object.assign({}, b, { [cat.id]: it })).filter((i) => i.cats.includes(cat.id));
+    const used = C.usedPrice(it, cat);
+    box.innerHTML = `<div class="ib-kicker">${cat.icon} ${esc(cat.name.toUpperCase())}${hov && b[cat.id] !== it ? ' · FÖRHANDSVISNING' : ''}</div>
+      <h2>${esc(it.name)}</h2>
+      <div class="ib-brand">${esc(it.brand)}</div>
+      ${cat.id === 'form' ? '' : `<div class="ib-prices">
+        <div class="${!state.used ? 'is-on' : ''}"><span>Nytt</span><b>${it.price ? `ca ${kr(it.price)}` : '0 kr'}</b></div>
+        <div class="${state.used ? 'is-on' : ''}"><span>Begagnat</span><b>${it.price ? `ca ${kr(used)}` : '0 kr'}</b></div>
+      </div>`}
+      <div class="chips">${specList(cat.id, it).map((s) => `<span>${esc(s)}</span>`).join('')}</div>
+      <div class="ib-cols">
+        <div><h3 class="good">Bra på</h3><ul>${it.good.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>
+        <div><h3 class="bad">Mindre bra</h3><ul>${it.bad.filter((x) => x !== '—').map((g) => `<li>${esc(g)}</li>`).join('') || '<li>Inget att anmärka</li>'}</ul></div>
+      </div>
+      ${warns.map((w) => `<p class="ib-warn ${w.level}">⚠ ${esc(w.msg)}</p>`).join('')}
+      ${state.used && usedTips[cat.id] ? `<p class="ib-tip">💡 ${esc(usedTips[cat.id])}</p>` : ''}`;
+  }
+
+  // ---------------- Budget ----------------
+  function renderBudget() {
+    const b = build();
+    const priced = categories.filter((c) => c.id !== 'form');
+    const total = priced.reduce((s, c) => s + (b[c.id] ? priceOf(c.id, b[c.id]) : 0), 0);
+    const totalNew = priced.reduce((s, c) => s + (b[c.id] ? b[c.id].price : 0), 0);
+    const count = priced.filter((c) => b[c.id]).length;
+    const segs = priced.filter((c) => b[c.id] && priceOf(c.id, b[c.id]) > 0)
+      .map((c, i) => `<span class="seg seg-${i % 6}" style="flex:${priceOf(c.id, b[c.id])}" title="${esc(c.name)}: ${kr(priceOf(c.id, b[c.id]))}"></span>`).join('');
+    $('budget').innerHTML = `
+      <div class="budget-row"><span>Total budget ${state.used ? '(begagnat)' : '(nytt)'}</span><span>${count}/${priced.length} delar</span></div>
+      <div class="budget-total">ca ${kr(total)}</div>
+      <div class="budget-bar">${segs || '<span class="seg seg-empty" style="flex:1"></span>'}</div>
+      ${state.used && totalNew > total ? `<div class="budget-save">Du sparar ca ${kr(totalNew - total)} jämfört med nytt (${kr(totalNew)})</div>` : '<div class="budget-save muted">Priserna är ungefärliga svenska butikspriser inkl. moms</div>'}`;
+
+    const warns = C.issues(b);
+    const errs = warns.filter((w) => w.level === 'warn');
+    const draw = (b.cpu || b.gpu) ? C.powerDraw(b) : 0;
+    $('bp-meta').innerHTML = [
+      draw ? `≈ ${draw} W last` : null,
+      draw ? `rek. nätaggregat ${C.recommendedWatt(b)} W` : null,
+      errs.length ? `<span class="warn">⚠ ${errs.length} varning${errs.length > 1 ? 'ar' : ''}</span>` : null,
+      `<b>ca ${kr(total)}</b>`,
+    ].filter(Boolean).join(' · ');
+    $('bp-ff').textContent = b.form ? b.form.ff : '—';
+  }
+
+  // ---------------- Sammanfattning ----------------
+  function renderSummary() {
+    const b = build();
+    const done = categories.every((c) => b[c.id]);
+    const box = $('summary-box');
+    box.hidden = !done || state.summaryClosed;
+    if (box.hidden) return;
+    const { pros, cons } = C.analyze(b);
+    const total = categories.reduce((s, c) => s + (c.id === 'form' ? 0 : priceOf(c.id, b[c.id])), 0);
+    box.innerHTML = `<button type="button" class="sb-close" aria-label="Stäng sammanfattning">×</button>
+      <div class="ib-kicker">✓ BYGGET ÄR KOMPLETT</div>
+      <h2>Din dator · ca ${kr(total)}</h2>
+      <div class="ib-cols">
+        <div><h3 class="good">Bra på</h3><ol>${pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ol></div>
+        <div><h3 class="bad">Nackdelar</h3><ol>${cons.map((p) => `<li>${esc(p)}</li>`).join('')}</ol></div>
+      </div>`;
+    box.querySelector('.sb-close').addEventListener('click', () => { state.summaryClosed = true; renderSummary(); });
+  }
+
+  // ---------------- Blueprint ----------------
+  function renderBlueprint() {
+    const b = build();
+    const names = Object.fromEntries(categories.map((c) => [c.id, { cat: c.name, item: b[c.id] ? b[c.id].name : 'Ej vald' }]));
+    if (state.hover) {
+      const h = itemOf(state.hover.cat, state.hover.id);
+      if (h) { b[state.hover.cat] = h; names[state.hover.cat].item = h.name; }
+    }
+    BP.render($('blueprint'), b, state.active, names, (cat) => {
+      state.open = cat; state.active = cat;
+      if (!state.sel.form) state.open = state.active = 'form';
+      renderAll();
+      const el = document.querySelector(`.cat-head[data-cat="${state.open}"]`);
+      if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+
+  function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('is-on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('is-on'), 3800);
+  }
+
+  // ---------------- Händelser ----------------
+  const list = $('cat-list');
+  list.addEventListener('click', (e) => {
+    const head = e.target.closest('.cat-head');
+    if (head) return openCat(head.dataset.cat);
+    const item = e.target.closest('.item');
+    if (item) { if (item.classList.contains('is-disabled')) { toast(item.querySelector('.item-why').textContent.replace('⚠ ', '')); return; } return choose(item.dataset.cat, item.dataset.id); }
+    const ht = e.target.closest('.hidden-toggle');
+    if (ht) { state.showHidden[ht.dataset.cat] = !state.showHidden[ht.dataset.cat]; renderList(); }
+  });
+  list.addEventListener('input', (e) => {
+    if (e.target.classList.contains('search')) { state.query[e.target.dataset.cat] = e.target.value; renderList(); }
+  });
+  list.addEventListener('change', (e) => {
+    if (e.target.classList.contains('sort')) { state.sort = e.target.value; save(); renderList(); }
+  });
+  let hoverTimer;
+  const setHover = (h) => {
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      const same = (state.hover && h && state.hover.id === h.id && state.hover.cat === h.cat) || (!state.hover && !h);
+      if (same) return;
+      state.hover = h; if (h) state.active = h.cat;
+      renderInfo(); renderBlueprint();
+    }, 40);
+  };
+  list.addEventListener('mouseover', (e) => {
+    const item = e.target.closest('.item');
+    setHover(item ? { cat: item.dataset.cat, id: item.dataset.id } : null);
+  });
+  list.addEventListener('mouseleave', () => setHover(null));
+  list.addEventListener('focusin', (e) => { const item = e.target.closest('.item'); if (item) setHover({ cat: item.dataset.cat, id: item.dataset.id }); });
+
+  $('used-toggle').checked = state.used;
+  $('used-toggle').addEventListener('change', (e) => { state.used = e.target.checked; save(); renderAll(); });
+  $('reset-btn').addEventListener('click', () => {
+    if (!Object.keys(state.sel).length) return;
+    state.sel = {}; state.open = state.active = 'form'; state.query = {}; save(); renderAll(); toast('Bygget är rensat');
+  });
+
+  renderAll();
+})();
