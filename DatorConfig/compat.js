@@ -50,6 +50,12 @@
     (b) => b.rgb && b.mobo && b.rgb.argb && !b.mobo.argb &&
       { level: 'error', cats: ['rgb', 'mobo'], msg: 'Moderkortet saknar ARGB-header' },
     // Varningar – filtrerar inte bort, men visas
+    (b) => b.cpu && b.mobo && b.mobo.maxTdp && b.cpu.tdp > b.mobo.maxTdp &&
+      { level: 'warn', cats: ['mobo', 'cpu'], msg: `Moderkortets strömsteg är dimensionerade för ~${b.mobo.maxTdp} W – processorn (${b.cpu.tdp} W) kan throttla` },
+    (b) => b.cooler && b.ram && b.cooler.dualTower && b.ram.rgb &&
+      { level: 'warn', cats: ['cooler', 'ram'], msg: 'Höga RGB-minnen kan krocka med kylarens fläkt – flytta upp fläkten eller välj lägre RAM' },
+    (b) => b.cpu && b.mobo && /Ryzen \d 9\d{3}/.test(b.cpu.name) && /\b(A620|B650|X670)/.test(b.mobo.name) &&
+      { level: 'warn', cats: ['mobo', 'cpu'], msg: 'Ryzen 9000 kan kräva BIOS-uppdatering på 600-seriens moderkort – kolla att kortet stödjer den (eller har BIOS Flashback)' },
     (b) => b.cooler && b.cpu && b.cooler.tdpMax < b.cpu.tdp &&
       { level: 'warn', cats: ['cooler', 'cpu'], msg: `Kylaren klarar ~${b.cooler.tdpMax} W, processorn kan dra ${b.cpu.tdp} W – den throttlar` },
     (b) => b.psu && (b.cpu || b.gpu) && b.psu.watt >= powerDraw(b) && b.psu.watt < recommendedWatt(b) &&
@@ -198,14 +204,16 @@
       case 'gpu': return GPU_PERF[it.id] || 50;
       case 'cpu': return (CPU_PERF[it.id] || 60) + parseInt(it.cores, 10) * 0.6;
       case 'ram': return Math.min(it.size, 32) * 2 + (it.size > 32 ? 8 : 0) + it.speed / 400;
+      case 'cooler': return Math.min(it.tdpMax, 300) / 3 + (it.rgb ? 3 : 0);
       case 'storage': return Math.min(it.size, 2000) / 40 + (it.size > 2000 ? 10 : 0) + (it.kind === 'NVMe' ? 20 : 0) + it.gen * 3;
       default: return (100 * it.price) / maxPrice;
     }
   }
-  // Strängare än vanlig kompatibilitet: kylaren och nätaggregatet ska också räcka till.
+  // Strängare än vanlig kompatibilitet för automatval: inga fel och inga varningar alls,
+  // plus minst 15 % kylmarginal.
   function valid(b) {
-    return !issues(b).some((i) => i.level === 'error'
-      || (i.level === 'warn' && (i.cats[0] === 'cooler' && b.cooler && b.cpu ? b.cooler.tdpMax < b.cpu.tdp : i.cats[0] === 'psu')));
+    if (issues(b).length) return false;
+    return !(b.cooler && b.cpu && b.cooler.tdpMax < b.cpu.tdp * 1.15);
   }
 
   // locked = användarens val (ändras aldrig). price(cat, item) = aktuellt pris (nytt/begagnat).
@@ -225,8 +233,12 @@
         const bad = !x[c] || conflicts(c, x[c], x).length;
         if (!bad) continue;
         delete x[c];
-        const pick = byPrice(c).find((it) => !conflicts(c, it, x).length && (c !== 'psu' || valid(Object.assign({}, x, { psu: it })))
-          && (c !== 'cooler' || !x.cpu || it.tdpMax >= x.cpu.tdp));
+        const ok = (it) => !conflicts(c, it, x).length && (c !== 'psu' || valid(Object.assign({}, x, { psu: it })))
+          && (c !== 'cooler' || !x.cpu || it.tdpMax >= x.cpu.tdp * 1.15);
+        // Helst en del som inte heller ger någon varning ihop med det som redan är valt
+        const clean = (it) => issues(Object.assign({}, x, { [c]: it })).every((i) => !i.cats.includes(c));
+        const list = byPrice(c);
+        const pick = list.find((it) => ok(it) && clean(it)) || list.find(ok);
         if (!pick) return false;
         x[c] = pick;
       }

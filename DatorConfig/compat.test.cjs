@@ -56,4 +56,22 @@ for (const budget of [12000, 20000, 35000]) {
   assert(categories.every((c) => r.build[c.id]));
 }
 assert(!C.autoFill(items, categories, {}, 3000, priceFn).ok);
-console.log('ok');
+// NH-L9a-AM5 är bara AM5 (noctua.at) – får inte erbjudas till AM4
+assert(C.conflicts('cooler', get('cooler', 'nc-l9a'), { cpu: get('cpu', 'r5-5600') }).length > 0);
+
+// Dubbelkoll: slumpade automatval ska aldrig ge fel eller varningar
+let seed = 42; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+let checked = 0;
+for (let k = 0; k < 120; k++) {
+  const locked = { form: pick(items.form) };
+  if (rnd() < 0.5) locked.cpu = pick(items.cpu);
+  if (rnd() < 0.3) locked.gpu = pick(items.gpu.filter((g) => !g.integrated));
+  if (Object.keys(locked).some((c) => c !== 'form' && C.conflicts(c, locked[c], locked).length)) continue;
+  const r = C.autoFill(items, categories, locked, 5000 + rnd() * 60000, priceFn);
+  if (!r.ok) continue;
+  checked++;
+  assert.deepStrictEqual(C.issues(r.build).map((i) => i.msg), [], 'autofill gav problem: ' + JSON.stringify(Object.fromEntries(Object.entries(r.build).map(([c, i]) => [c, i.id]))));
+}
+assert(checked > 50);
+console.log('ok', checked, 'slumpade automatval utan problem');

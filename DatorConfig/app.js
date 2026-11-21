@@ -72,8 +72,20 @@
   };
 
   // ---------------- Vänsterpanel ----------------
+  function issuesByCat(b) {
+    const map = {};
+    for (const i of C.issues(b)) for (const c of i.cats) {
+      if (!b[c] && c !== 'cooler') continue;
+      const cur = map[c];
+      if (!cur || (cur.level === 'warn' && i.level === 'error')) map[c] = { level: i.level, msgs: [i.msg] };
+      else if (cur.level === i.level) cur.msgs.push(i.msg);
+    }
+    return map;
+  }
+
   function renderList() {
     const b = build();
+    const probs = issuesByCat(b);
     const locked = !state.sel.form;
     const html = categories.map((cat) => {
       const selItem = b[cat.id];
@@ -92,11 +104,11 @@
       const row = (s, disabled) => {
         const it = s.it; const p = priceOf(cat.id, it); const sel = state.sel[cat.id] === it.id;
         return `<li>
-          <button type="button" class="item ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}" data-cat="${cat.id}" data-id="${it.id}" ${disabled ? 'aria-disabled="true"' : ''} aria-pressed="${sel}">
+          <button type="button" class="item ${sel ? 'is-selected' : ''} ${disabled ? 'is-conflict' : ''}" data-cat="${cat.id}" data-id="${it.id}" aria-pressed="${sel}" ${disabled ? `title="Välj för att byta ut: ${esc(C.conflictCats(cat.id, it, b).map((c) => b[c].name).join(', '))}"` : ''}>
             <span class="item-main">
               <span class="item-name">${esc(it.name)}</span>
               <span class="item-specs">${specList(cat.id, it).map(esc).join(' · ')}</span>
-              ${disabled ? `<span class="item-why">⚠ ${esc(s.why[0])}</span>` : ''}
+              ${disabled ? `<span class="item-why">⚠ ${esc(s.why[0])} – välj för att byta</span>` : ''}
             </span>
             <span class="item-price">${cat.id === 'form' ? '' : p ? `ca ${kr(p)}` : '0 kr'}
               ${state.used && it.price && cat.id !== 'form' ? `<s>${kr(it.price)}</s>` : ''}</span>
@@ -114,7 +126,7 @@
             </select></div>` : ''}
           <ul class="items">${shown.map((s) => row(s, false)).join('') || `<li class="empty">Inget matchar "${esc(q)}"</li>`}
             ${hiddenShown.map((s) => row(s, true)).join('')}</ul>
-          ${hidden.length ? `<button type="button" class="hidden-toggle" data-cat="${cat.id}">${state.showHidden[cat.id] ? 'Dölj' : 'Visa'} ${hidden.length} som inte passar ditt bygge</button><p class="filter-why">Filtreras av ditt val av ${esc(Object.entries(hidden.flatMap((h) => C.conflictCats(cat.id, h.it, b)).reduce((m, c) => ((m[c] = (m[c] || 0) + 1), m), {})).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([c]) => c).map((c) => catById[c].name.toLowerCase()).join(', '))} – rensa det för att se fler.</p>` : ''}
+          ${hidden.length ? `<button type="button" class="hidden-toggle" data-cat="${cat.id}">${state.showHidden[cat.id] ? 'Dölj' : 'Visa'} ${hidden.length} som inte passar ditt bygge</button><p class="filter-why">Filtreras av ditt val av ${esc(Object.entries(hidden.flatMap((h) => C.conflictCats(cat.id, h.it, b)).reduce((m, c) => ((m[c] = (m[c] || 0) + 1), m), {})).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([c]) => c).map((c) => catById[c].name.toLowerCase()).join(', '))} – visa dem och välj ett för att byta ut de delar som krockar.</p>` : ''}
         </div>` : '';
 
       return `<section class="cat ${isOpen ? 'is-open' : ''} ${isLocked ? 'is-locked' : ''} ${selItem ? 'has-sel' : ''} ${state.active === cat.id ? 'is-active' : ''}">
@@ -124,7 +136,7 @@
             <span class="cat-name">${esc(cat.name)}${cat.required ? ' <em>välj först</em>' : ''}</span>
             <span class="cat-sel">${selItem ? esc(selItem.name) : isLocked ? 'Välj ATX eller mATX först' : `${ok.length} alternativ`}</span>
           </span>
-          <span class="cat-price">${selItem && cat.id !== 'form' ? kr(priceOf(cat.id, selItem)) : ''}</span>
+          <span class="cat-price">${probs[cat.id] ? `<span class="cat-warn ${probs[cat.id].level}" title="${esc(probs[cat.id].msgs.join(' • '))}" aria-label="${probs[cat.id].level === 'error' ? 'Fel' : 'Varning'}: ${esc(probs[cat.id].msgs.join('. '))}">⚠</span>` : ''}${selItem && cat.id !== 'form' ? kr(priceOf(cat.id, selItem)) : ''}</span>
           <span class="chev" aria-hidden="true">${isLocked ? '🔒' : '›'}</span>
         </button>${selItem && cat.id !== 'form' ? `<button type="button" class="cat-clear" data-cat="${cat.id}" title="Rensa ${esc(cat.name.toLowerCase())}" aria-label="Rensa ${esc(cat.name)}">×</button>` : ''}</div>${body}</section>`;
     }).join('');
@@ -139,6 +151,7 @@
 
   // ---------------- Val ----------------
   function choose(cat, id) {
+    const before = Object.assign({}, state.sel);
     if (state.sel[cat] === id && cat !== 'form') { delete state.sel[cat]; }
     else {
       state.sel[cat] = id;
@@ -153,7 +166,7 @@
           if (C.conflicts(c, b[c], b).length) { removed.push(b[c].name); delete state.sel[c]; changed = true; break; }
         }
       }
-      if (removed.length) toast(`Togs bort eftersom de inte passar längre: ${removed.join(', ')}`);
+      if (removed.length) toast(`Togs bort eftersom de inte passar ihop med ${itemOf(cat, id).name}: ${removed.join(', ')}`, () => { state.sel = before; save(); renderAll(); });
       const nxt = nextOpenCat();
       if (nxt && cat !== nxt) { state.open = nxt; }
     }
@@ -213,6 +226,19 @@
     const segs = priced.filter((c) => b[c.id] && priceOf(c.id, b[c.id]) > 0)
       .map((c, i) => `<span class="seg seg-${i % 6}" style="flex:${priceOf(c.id, b[c.id])}" title="${esc(c.name)}: ${kr(priceOf(c.id, b[c.id]))}"></span>`).join('');
     const over = total > state.budget;
+    const all = C.issues(b);
+    const errs = all.filter((i) => i.level === 'error'), warns = all.filter((i) => i.level === 'warn');
+    const st = $('compat-status');
+    const picked = categories.filter((c) => b[c.id]).length;
+    st.className = 'compat-status ' + (errs.length ? 'is-error' : warns.length ? 'is-warn' : picked > 1 ? 'is-ok' : 'is-idle');
+    st.innerHTML = errs.length || warns.length
+      ? `<details ${errs.length ? 'open' : ''}><summary>⚠ ${errs.length ? `${errs.length} fel` : ''}${errs.length && warns.length ? ' och ' : ''}${warns.length ? `${warns.length} varning${warns.length > 1 ? 'ar' : ''}` : ''} i bygget</summary>
+          <ul>${all.map((i) => `<li class="${i.level}"><button type="button" class="compat-jump" data-cat="${i.cats.find((c) => c !== 'form') || i.cats[0]}">${esc(i.cats.filter((c) => c !== 'form').map((c) => catById[c].name).join(' + '))}</button> ${esc(i.msg)}</li>`).join('')}</ul></details>`
+      : picked > 1 ? '✓ Kompatibilitetskontroll: alla valda delar fungerar ihop' : '';
+    st.querySelectorAll('.compat-jump').forEach((btn) => btn.addEventListener('click', () => {
+      state.open = state.active = btn.dataset.cat; renderAll();
+      document.querySelector(`.cat-head[data-cat="${btn.dataset.cat}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }));
     $('budget-max').textContent = kr(state.budget);
     $('budget-info').innerHTML = `
       <div class="budget-row"><span>Total budget ${state.used ? '(begagnat)' : '(nytt)'}</span><span>${count}/${priced.length} delar</span></div>
@@ -220,13 +246,12 @@
       <div class="budget-bar" style="--fill:${Math.min(100, (total / state.budget) * 100)}%">${segs || '<span class="seg seg-empty" style="flex:1"></span>'}</div>
       ${state.used && totalNew > total ? `<div class="budget-save">Du sparar ca ${kr(totalNew - total)} jämfört med nytt (${kr(totalNew)})</div>` : '<div class="budget-save muted">Priserna är ungefärliga svenska butikspriser inkl. moms</div>'}`;
 
-    const warns = C.issues(b);
-    const errs = warns.filter((w) => w.level === 'warn');
     const draw = (b.cpu || b.gpu) ? C.powerDraw(b) : 0;
     $('bp-meta').innerHTML = [
       draw ? `≈ ${draw} W last` : null,
       draw ? `rek. nätaggregat ${C.recommendedWatt(b)} W` : null,
-      errs.length ? `<span class="warn">⚠ ${errs.length} varning${errs.length > 1 ? 'ar' : ''}</span>` : null,
+      errs.length ? `<span class="err">⚠ ${errs.length} fel</span>` : null,
+      warns.length ? `<span class="warn">⚠ ${warns.length} varning${warns.length > 1 ? 'ar' : ''}</span>` : null,
       `<b>ca ${kr(total)}</b>`,
     ].filter(Boolean).join(' · ');
     $('bp-ff').textContent = b.form ? b.form.ff : '—';
@@ -335,9 +360,17 @@
   function renderAll() { renderList(); renderInfo(); renderBudget(); renderBlueprint(); renderSummary(); renderFps(); }
 
   let toastTimer;
-  function toast(msg) {
-    const t = $('toast'); t.textContent = msg; t.classList.add('is-on');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('is-on'), 3800);
+  function toast(msg, undo) {
+    const t = $('toast');
+    t.textContent = msg;
+    if (undo) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Ångra';
+      b.addEventListener('click', () => { t.classList.remove('is-on'); undo(); });
+      t.append(' ', b);
+    }
+    t.classList.add('is-on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('is-on'), undo ? 7000 : 3800);
   }
 
   // ---------------- Händelser ----------------
@@ -355,7 +388,13 @@
     const head = e.target.closest('.cat-head');
     if (head) return openCat(head.dataset.cat);
     const item = e.target.closest('.item');
-    if (item) { if (item.classList.contains('is-disabled')) { toast(item.querySelector('.item-why').textContent.replace('⚠ ', '')); return; } return choose(item.dataset.cat, item.dataset.id); }
+    if (item) {
+      if (item.classList.contains('is-conflict')) {
+        const c = item.dataset.cat, it = itemOf(c, item.dataset.id);
+        if (C.conflictCats(c, it, build()).includes('form')) { toast(`${it.name} kräver en annan formfaktor – byt formfaktor först.`); return; }
+      }
+      return choose(item.dataset.cat, item.dataset.id);
+    }
     const ht = e.target.closest('.hidden-toggle');
     if (ht) { state.showHidden[ht.dataset.cat] = !state.showHidden[ht.dataset.cat]; renderList(); }
   });
