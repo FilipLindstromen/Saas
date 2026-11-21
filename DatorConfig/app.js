@@ -23,6 +23,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (saved) Object.assign(state, { sel: saved.sel || {}, used: !!saved.used, sort: saved.sort || 'price', budget: saved.budget || 20000, rgb: saved.rgb || 'rainbow' });
+    if (state.sel.cpu && !state.sel.cooler && items.cpu.find((c) => c.id === state.sel.cpu)?.boxCooler) state.sel.cooler = 'boxed';
     if (state.sel.form) state.open = state.active = nextOpenCat() || 'form';
   } catch { /* privat läge */ }
 
@@ -48,7 +49,7 @@
     case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, i.maxRad ? `Radiator ≤ ${i.maxRad} mm` : 'Ingen radiator', i.psu === 'SFX' ? 'Kräver SFX-nätagg.' : null],
     mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
     cpu: (i) => [i.socket, `${i.cores} kärnor/trådar`, `${i.tdp} W`, i.igpu ? 'Integrerad grafik' : 'Ingen iGPU', i.boxCooler ? 'Kylare ingår' : null],
-    cooler: (i) => [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.rgb ? 'ARGB' : null, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
+    cooler: (i) => i.boxed ? ['Ingår med processorn', `~${i.tdpMax} W`, 'Bara för CPU med kylare i kartongen'] : [i.kind === 'aio' ? `AIO ${i.rad} mm` : `Luft · ${i.height} mm`, `~${i.tdpMax} W`, i.rgb ? 'ARGB' : null, i.sockets.length === 4 ? 'AMD + Intel' : i.sockets.join('/')],
     ram: (i) => [i.type, `${i.size} GB`, `${i.sticks} st`, `${i.speed} MT/s`, i.rgb ? 'RGB' : null],
     gpu: (i) => (i.integrated ? ['Kräver CPU med grafik'] : [`${i.vram} GB VRAM`, `${i.length} mm`, `${i.tdp} W`]),
     storage: (i) => [i.kind === 'SATA' ? 'SATA 2,5"' : `NVMe PCIe ${i.gen}.0`, i.size >= 1000 ? `${i.size / 1000} TB` : `${i.size} GB`],
@@ -155,6 +156,11 @@
     if (state.sel[cat] === id && cat !== 'form') { delete state.sel[cat]; }
     else {
       state.sel[cat] = id;
+      // Processor med kylare i kartongen: välj den medföljande kylaren om ingen kylare är vald
+      if (cat === 'cpu' && itemOf('cpu', id).boxCooler && !state.sel.cooler) {
+        state.sel.cooler = 'boxed';
+        setTimeout(() => toast('Processorn har en kylare i kartongen – den är vald som CPU-kylare. Byt om du vill ha en tystare.'), 0);
+      }
       // Ändrad formfaktor kan göra tidigare val ogiltiga – ta bort dem
       const removed = [];
       let changed = true;

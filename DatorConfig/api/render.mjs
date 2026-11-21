@@ -37,7 +37,7 @@ export function buildPrompt(sel, rgbMode) {
     mobo ? `Motherboard: ${mobo.name} (${mobo.ff}), mounted vertically.` : '',
     cooler ? (cooler.kind === 'aio'
       ? `CPU cooling: ${cooler.name}, an all-in-one liquid cooler with the pump block on the CPU and a ${cooler.rad} mm radiator mounted at the top of the case, tubes running to the pump${cooler.rgb ? ', with an RGB-lit pump head and ARGB radiator fans' : ''}.`
-      : `CPU cooling: ${cooler.name}, a tower air cooler about ${cooler.height} mm tall on the CPU${cooler.rgb ? ' with an ARGB fan' : ''}.`) : '',
+      : cooler.boxed ? `CPU cooling: the stock box cooler that ships with the ${cpu ? cpu.name : 'CPU'} (a small low round cooler).` : `CPU cooling: ${cooler.name}, a tower air cooler about ${cooler.height} mm tall on the CPU${cooler.rgb ? ' with an ARGB fan' : ''}.`) : '',
     cpu ? `Processor: ${cpu.name} (hidden under the cooler).` : '',
     ram ? `Memory: ${ram.sticks} sticks of ${ram.name}${ram.rgb ? ' with RGB light bars' : ' with plain heatspreaders'}.` : '',
     gpu && !gpu.integrated ? `Graphics card: ${gpu.name}, about ${gpu.length} mm long with ${gpu.length >= 285 ? 'three' : 'two'} fans, installed horizontally in the top PCIe slot.` : 'No graphics card installed – the PCIe slots are empty.',

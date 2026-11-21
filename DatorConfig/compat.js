@@ -25,6 +25,8 @@
       { level: 'error', cats: ['cpu', 'ram'], msg: `Processorn stöder inte ${b.ram.type}` },
     (b) => b.mobo && b.ram && b.ram.sticks > b.mobo.ramSlots &&
       { level: 'error', cats: ['mobo', 'ram'], msg: `${b.ram.sticks} stickor men bara ${b.mobo.ramSlots} RAM-platser` },
+    (b) => b.cooler && b.cpu && b.cooler.boxed && !b.cpu.boxCooler &&
+      { level: 'error', cats: ['cooler', 'cpu'], msg: `${b.cpu.name} säljs utan kylare – välj en CPU-kylare` },
     (b) => b.cooler && b.cpu && !b.cooler.sockets.includes(b.cpu.socket) &&
       { level: 'error', cats: ['cooler', 'cpu'], msg: `Kylaren saknar fäste för ${b.cpu.socket}` },
     (b) => b.cooler && b.mobo && !b.cooler.sockets.includes(b.mobo.socket) &&
@@ -151,7 +153,8 @@
     if (total && total < 10000) add(pros, 6, 'Mycket prisvärd dator för pengarna');
     if (total > 30000) add(cons, 6, 'Hög totalkostnad – mycket pengar för datorn');
     if (b.storage && b.storage.kind === 'NVMe' && b.storage.gen === 4) add(pros, 3, 'Snabb NVMe-SSD – Windows och spel startar snabbt');
-    if (b.cooler && b.cpu && b.cpu.boxCooler) add(pros, 3, 'Svalare och tystare än med den medföljande kylaren');
+    if (b.cooler && b.cpu && b.cpu.boxCooler && !b.cooler.boxed) add(pros, 3, 'Svalare och tystare än med den medföljande kylaren');
+    if (b.cooler && b.cooler.boxed) add(cons, 4, 'Den medföljande kylaren blir högljudd under full last');
     if (b.psu && /Gold/.test(b.psu.rating)) add(pros, 2, 'Pålitligt nätaggregat med 80+ Gold');
     if (cores >= 6) add(pros, 1, 'Klarar skola, kontor, surf och film utan problem');
     if (b.gpu && !b.gpu.integrated && b.gpu.tdp <= 160) add(pros, 3, 'Strömsnålt och tyst grafikkort');

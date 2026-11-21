@@ -237,8 +237,8 @@
       const hh = Math.min(co ? co.height : 150, W - CH - 40);
       const dd = Math.min(124, LY.py - 4);
       onBoard('cooler', LY.sx - 8, Math.max(0, LY.sy - 40), 22, 60, dd, hh, {
-        face: rect(0, 0, 60, dd) + stripes(60, dd, 16, false),
-        edge: rect(0, 0, dd, hh) + (hh > 60 ? fan(dd / 2, hh / 2, Math.min(56, hh / 2 - 4)) : ''),
+        face: hh > 60 ? rect(0, 0, 60, dd) + stripes(60, dd, 16, false) : rect(0, 0, 60, dd) + fan(30, dd / 2, Math.min(28, dd / 2 - 2)),
+        edge: rect(0, 0, dd, hh) + (hh > 60 ? fan(dd / 2, hh / 2, Math.min(56, hh / 2 - 4)) : stripes(dd, hh, 10, true)),
         top: stripes(60, hh, 6, true),
       });
       if (co && co.rgb && hh > 60) lights.push({ kind: 'ring', plane: 'side', o: [BX + LY.sx - 8 + 60, BY + 22, Zt - Math.max(0, LY.sy - 40)], cx: hh / 2, cy: dd / 2, r: Math.min(56, hh / 2 - 4), i: 2 });
@@ -342,6 +342,7 @@
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     const grow = (q) => { minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); };
     boxes.forEach((b) => [0, 1].forEach((i) => [0, 1].forEach((j) => [0, 1].forEach((k) => grow(P(b.x + i * b.w, b.y + j * b.d, b.z + k * b.h))))));
+    [0, 1].forEach((i) => [0, 1].forEach((j) => [0, 1].forEach((k) => grow(P(i * K.D, j * K.W, k * K.H)))));
 
     const anchors = {};
     boxes.forEach((b) => {

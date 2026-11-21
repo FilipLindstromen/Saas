@@ -59,6 +59,10 @@ assert(!C.autoFill(items, categories, {}, 3000, priceFn).ok);
 // NH-L9a-AM5 är bara AM5 (noctua.at) – får inte erbjudas till AM4
 assert(C.conflicts('cooler', get('cooler', 'nc-l9a'), { cpu: get('cpu', 'r5-5600') }).length > 0);
 
+// Medföljande kylare: bara för processorer med kylare i kartongen
+assert.deepStrictEqual(C.issues({ cpu: get('cpu', 'r5-5600'), cooler: get('cooler', 'boxed') }), []);
+assert(C.conflicts('cooler', get('cooler', 'boxed'), { cpu: get('cpu', 'r7-5700x3d') }).length > 0);
+
 // Dubbelkoll: slumpade automatval ska aldrig ge fel eller varningar
 let seed = 42; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const pick = (a) => a[Math.floor(rnd() * a.length)];

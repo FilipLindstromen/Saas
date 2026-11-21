@@ -226,6 +226,8 @@
     ],
 
     cooler: [
+      { id: 'boxed', name: 'Medföljande kylare (ingår med processorn)', brand: 'AMD Wraith / Intel Laminar', price: 0, kind: 'air', height: 54, tdpMax: 80, sockets: ALL, boxed: true,
+        good: ['Gratis – följer med processorn', 'Räcker för processorn den följer med'], bad: ['Högljudd under full last', 'Sämre kylning än en eftermarknadskylare'] },
       { id: 'tr-ax120', name: 'Thermalright Assassin X 120 SE', brand: 'Thermalright', price: 249, kind: 'air', height: 148, tdpMax: 180, sockets: ALL,
         good: ['Bästa budgetkylaren', 'Mycket bättre än boxkylare'], bad: ['Lite ljudligare under last'] },
       { id: 'ar-f36', name: 'Arctic Freezer 36', brand: 'Arctic', price: 349, kind: 'air', height: 159, tdpMax: 220, sockets: ALL,
