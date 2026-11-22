@@ -4,6 +4,7 @@
   const C = window.DC_COMPAT;
   const BP = window.DC_BLUEPRINT;
   const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const STEP = new Set(['form', 'platform']);   // grundval utan pris som styr resten
   const STORE = 'datorconfig:v1';
 
   const state = {
@@ -24,6 +25,11 @@
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (saved) Object.assign(state, { sel: saved.sel || {}, used: !!saved.used, sort: saved.sort || 'price', budget: saved.budget || 20000, rgb: saved.rgb || 'rainbow' });
     if (state.sel.cpu && !state.sel.cooler && items.cpu.find((c) => c.id === state.sel.cpu)?.boxCooler) state.sel.cooler = 'boxed';
+    if (!state.sel.platform) {
+      const sock = (items.cpu.find((c) => c.id === state.sel.cpu) || items.mobo.find((m) => m.id === state.sel.mobo) || {}).socket;
+      const pf = sock && items.platform.find((p) => p.socket === sock);
+      if (pf) state.sel.platform = pf.id;
+    }
     if (state.sel.form) state.open = state.active = nextOpenCat() || 'form';
   } catch { /* privat läge */ }
 
@@ -55,6 +61,7 @@
 
   // --- specifikationsrad per kategori ---
   const specs = {
+    platform: (i) => [i.socket, i.ram.join(' / '), i.cpus],
     form: (i) => ({ ATX: ['305 × 244 mm moderkort', 'Mellan-/fulltower'], mATX: ['244 × 244 mm moderkort', 'Kompakt chassi'], ITX: ['170 × 170 mm moderkort', 'Small form factor'] }[i.ff]),
     case: (i) => [i.ff, i.dims ? `${i.dims.join(' × ')} mm (H×B×D)` : null, `GPU ≤ ${i.maxGpu} mm`, `Kylare ≤ ${i.maxCooler} mm`, i.maxRad ? `Radiator ≤ ${i.maxRad} mm` : 'Ingen radiator', i.psu === 'SFX' ? 'Kräver SFX-nätagg.' : null],
     mobo: (i) => [i.socket, i.ram, `${i.ramSlots} RAM-platser`, `M.2 Gen${i.m2gen}`, i.ff],
@@ -97,14 +104,14 @@
   function renderList() {
     const b = build();
     const probs = issuesByCat(b);
-    const locked = !state.sel.form;
+    const lockMsg = !state.sel.form ? 'Välj ATX eller mATX först' : 'Välj plattform (AM4, AM5 eller Intel) först';
     const html = categories.map((cat) => {
       const selItem = b[cat.id];
       const isOpen = state.open === cat.id;
-      const isLocked = locked && cat.id !== 'form';
+      const isLocked = cat.id === 'form' ? false : cat.id === 'platform' ? !state.sel.form : (!state.sel.form || !state.sel.platform);
       const all = items[cat.id];
       const q = (state.query[cat.id] || '').trim().toLowerCase();
-      const scored = all.map((it) => ({ it, why: cat.id === 'form' ? [] : C.conflicts(cat.id, it, b) }));
+      const scored = all.map((it) => ({ it, why: STEP.has(cat.id) ? [] : C.conflicts(cat.id, it, b) }));
       const ok = scored.filter((s) => !s.why.length);
       const hidden = scored.filter((s) => s.why.length);
       const match = (s) => { if (!q) return true; const hay = `${s.it.name} ${s.it.brand} ${specList(cat.id, s.it).join(' ')}`.toLowerCase(); return hay.includes(q) || hay.replace(/[\s-]/g, '').includes(q.replace(/[\s-]/g, '')); };
@@ -121,8 +128,8 @@
               <span class="item-specs">${specList(cat.id, it).map(esc).join(' · ')}</span>
               ${disabled ? `<span class="item-why">⚠ ${esc(s.why[0])} – välj för att byta</span>` : ''}
             </span>
-            <span class="item-price">${cat.id === 'form' ? '' : p ? `ca ${kr(p)}` : '0 kr'}
-              ${state.used && it.price && cat.id !== 'form' ? `<s>${kr(it.price)}</s>` : ''}</span>
+            <span class="item-price">${STEP.has(cat.id) ? '' : p ? `ca ${kr(p)}` : '0 kr'}
+              ${state.used && it.price && !STEP.has(cat.id) ? `<s>${kr(it.price)}</s>` : ''}</span>
           </button></li>`;
       };
 
@@ -141,15 +148,15 @@
         </div>` : '';
 
       return `<section class="cat ${isOpen ? 'is-open' : ''} ${isLocked ? 'is-locked' : ''} ${selItem ? 'has-sel' : ''} ${state.active === cat.id ? 'is-active' : ''}">
-        <div class="cat-row"><button type="button" class="cat-head" data-cat="${cat.id}" aria-expanded="${isOpen}" ${isLocked ? 'aria-disabled="true" title="Välj formfaktor först"' : ''}>
+        <div class="cat-row"><button type="button" class="cat-head" data-cat="${cat.id}" aria-expanded="${isOpen}" ${isLocked ? `aria-disabled="true" title="${lockMsg}"` : ''}>
           <span class="cat-icon" aria-hidden="true">${cat.icon}</span>
           <span class="cat-text">
             <span class="cat-name">${esc(cat.name)}${cat.required ? ' <em>välj först</em>' : ''}</span>
-            <span class="cat-sel">${selItem ? esc(selItem.name) : isLocked ? 'Välj ATX eller mATX först' : `${ok.length} alternativ`}</span>
+            <span class="cat-sel">${selItem ? esc(selItem.name) : isLocked ? lockMsg : `${ok.length} alternativ`}</span>
           </span>
           <span class="cat-price">${probs[cat.id] ? `<span class="cat-warn ${probs[cat.id].level}" title="${esc(probs[cat.id].msgs.join(' • '))}" aria-label="${probs[cat.id].level === 'error' ? 'Fel' : 'Varning'}: ${esc(probs[cat.id].msgs.join('. '))}">⚠</span>` : ''}${selItem && cat.id !== 'form' ? kr(priceOf(cat.id, selItem)) : ''}</span>
           <span class="chev" aria-hidden="true">${isLocked ? '🔒' : '›'}</span>
-        </button>${selItem && cat.id !== 'form' ? `<button type="button" class="cat-clear" data-cat="${cat.id}" title="Rensa ${esc(cat.name.toLowerCase())}" aria-label="Rensa ${esc(cat.name)}">×</button>` : ''}</div>${body}</section>`;
+        </button>${selItem && !STEP.has(cat.id) ? `<button type="button" class="cat-clear" data-cat="${cat.id}" title="Rensa ${esc(cat.name.toLowerCase())}" aria-label="Rensa ${esc(cat.name)}">×</button>` : ''}</div>${body}</section>`;
     }).join('');
     const list = $('cat-list');
     const focused = document.activeElement && document.activeElement.classList.contains('search') ? document.activeElement.dataset.cat : null;
@@ -163,7 +170,7 @@
   // ---------------- Val ----------------
   function choose(cat, id) {
     const before = Object.assign({}, state.sel);
-    if (state.sel[cat] === id && cat !== 'form') { delete state.sel[cat]; }
+    if (state.sel[cat] === id && !STEP.has(cat)) { delete state.sel[cat]; }
     else {
       state.sel[cat] = id;
       // Processor med kylare i kartongen: välj den medföljande kylaren om ingen kylare är vald
@@ -195,6 +202,7 @@
 
   function openCat(cat) {
     if (!state.sel.form && cat !== 'form') { toast('Välj ATX eller mATX först'); state.open = 'form'; state.active = 'form'; renderAll(); return; }
+    if (!state.sel.platform && !STEP.has(cat)) { toast('Välj plattform (AM4, AM5 eller Intel) först'); state.open = state.active = 'platform'; renderAll(); return; }
     state.open = state.open === cat ? null : cat;
     state.active = cat;
     renderAll();
@@ -218,7 +226,7 @@
     box.innerHTML = `<div class="ib-kicker">${cat.icon} ${esc(cat.name.toUpperCase())}${hov && b[cat.id] !== it ? ' · FÖRHANDSVISNING' : ''}</div>
       <h2>${esc(it.name)}</h2>
       <div class="ib-brand">${esc(it.brand)}</div>
-      ${cat.id === 'form' ? '' : `<div class="ib-prices">
+      ${STEP.has(cat.id) ? '' : `<div class="ib-prices">
         <div class="${!state.used ? 'is-on' : ''}"><span>Nytt</span><b>${it.price ? `ca ${kr(it.price)}` : '0 kr'}</b></div>
         <div class="${state.used ? 'is-on' : ''}"><span>Begagnat</span><b>${it.price ? `ca ${kr(used)}` : '0 kr'}</b></div>
       </div>`}
@@ -241,7 +249,7 @@
   // ---------------- Budget ----------------
   function renderBudget() {
     const b = build();
-    const priced = categories.filter((c) => c.id !== 'form');
+    const priced = categories.filter((c) => !STEP.has(c.id));
     const total = priced.reduce((s, c) => s + (b[c.id] ? priceOf(c.id, b[c.id]) : 0), 0);
     const totalNew = priced.reduce((s, c) => s + (b[c.id] ? b[c.id].price : 0), 0);
     const count = priced.filter((c) => b[c.id]).length;
@@ -255,7 +263,7 @@
     st.className = 'compat-status ' + (errs.length ? 'is-error' : warns.length ? 'is-warn' : picked > 1 ? 'is-ok' : 'is-idle');
     st.innerHTML = errs.length || warns.length
       ? `<details ${errs.length ? 'open' : ''}><summary>⚠ ${errs.length ? `${errs.length} fel` : ''}${errs.length && warns.length ? ' och ' : ''}${warns.length ? `${warns.length} varning${warns.length > 1 ? 'ar' : ''}` : ''} i bygget</summary>
-          <ul>${all.map((i) => `<li class="${i.level}"><button type="button" class="compat-jump" data-cat="${i.cats.find((c) => c !== 'form') || i.cats[0]}">${esc(i.cats.filter((c) => c !== 'form').map((c) => catById[c].name).join(' + '))}</button> ${esc(i.msg)}</li>`).join('')}</ul></details>`
+          <ul>${all.map((i) => `<li class="${i.level}"><button type="button" class="compat-jump" data-cat="${i.cats.find((c) => !STEP.has(c)) || i.cats[0]}">${esc(i.cats.filter((c) => c !== 'form').map((c) => catById[c].name).join(' + '))}</button> ${esc(i.msg)}</li>`).join('')}</ul></details>`
       : picked > 1 ? '✓ Kompatibilitetskontroll: alla valda delar fungerar ihop' : '';
     st.querySelectorAll('.compat-jump').forEach((btn) => btn.addEventListener('click', () => {
       state.open = state.active = btn.dataset.cat; renderAll();
@@ -287,7 +295,7 @@
     box.hidden = !done || state.summaryClosed;
     if (box.hidden) return;
     const { pros, cons } = C.analyze(b);
-    const total = categories.reduce((s, c) => s + (c.id === 'form' ? 0 : priceOf(c.id, b[c.id])), 0);
+    const total = categories.reduce((s, c) => s + (STEP.has(c.id) ? 0 : priceOf(c.id, b[c.id])), 0);
     box.innerHTML = `<button type="button" class="sb-close" aria-label="Stäng sammanfattning">×</button>
       <div class="ib-kicker">✓ BYGGET ÄR KOMPLETT</div>
       <h2>Din dator · ca ${kr(total)}</h2>
@@ -461,6 +469,7 @@
     BP.render($('blueprint'), b, state.active, names, (cat) => {
       state.open = cat; state.active = cat;
       if (!state.sel.form) state.open = state.active = 'form';
+      else if (!state.sel.platform && !STEP.has(cat)) state.open = state.active = 'platform';
       renderAll();
       const el = document.querySelector(`.cat-head[data-cat="${state.open}"]`);
       if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -505,7 +514,9 @@
     if (item) {
       if (item.classList.contains('is-conflict')) {
         const c = item.dataset.cat, it = itemOf(c, item.dataset.id);
-        if (C.conflictCats(c, it, build()).includes('form')) { toast(`${it.name} kräver en annan formfaktor – byt formfaktor först.`); return; }
+        const cc = C.conflictCats(c, it, build());
+        if (cc.includes('form')) { toast(`${it.name} kräver en annan formfaktor – byt formfaktor först.`); return; }
+        if (cc.includes('platform')) { toast(`${it.name} passar inte ${build().platform.name} – byt plattform först.`); return; }
       }
       return choose(item.dataset.cat, item.dataset.id);
     }

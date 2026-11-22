@@ -365,7 +365,7 @@
     svg.setAttribute('viewBox', vb.map((n) => n.toFixed(0)).join(' '));
 
     const rgbMode = opts.rgb || 'rainbow';
-    const cls = (cat) => ['part', build[cat] ? 'is-selected' : 'is-ghost', cat === activeCat || (activeCat === 'form' && (cat === 'mobo' || cat === 'case')) ? 'is-active' : ''].join(' ');
+    const cls = (cat) => ['part', build[cat] ? 'is-selected' : 'is-ghost', cat === activeCat || (activeCat === 'form' && (cat === 'mobo' || cat === 'case')) || (activeCat === 'platform' && (cat === 'mobo' || cat === 'cpu')) ? 'is-active' : ''].join(' ');
     const mount = (x, y, z, y2) => { const a = P(x, y, z), b = P(x, y2, z); return `<line class="mount" x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`; };
 
     let out = `<defs>

@@ -17,6 +17,14 @@
       { level: 'error', cats: ['form', 'case'], msg: `Chassit är för ${b.case.ff}, du har valt ${ff(b)}` },
     (b) => b.mobo && ff(b) && b.mobo.ff !== ff(b) &&
       { level: 'error', cats: ['form', 'mobo'], msg: `Moderkortet är ${b.mobo.ff}, du har valt ${ff(b)}` },
+    (b) => b.platform && b.mobo && b.mobo.socket !== b.platform.socket &&
+      { level: 'error', cats: ['platform', 'mobo'], msg: `Moderkortet har sockel ${b.mobo.socket}, du har valt ${b.platform.name}` },
+    (b) => b.platform && b.cpu && b.cpu.socket !== b.platform.socket &&
+      { level: 'error', cats: ['platform', 'cpu'], msg: `Processorn är för ${b.cpu.socket}, du har valt ${b.platform.name}` },
+    (b) => b.platform && b.cooler && !b.cooler.sockets.includes(b.platform.socket) &&
+      { level: 'error', cats: ['platform', 'cooler'], msg: `Kylaren saknar fäste för ${b.platform.socket}` },
+    (b) => b.platform && b.ram && !b.platform.ram.includes(b.ram.type) &&
+      { level: 'error', cats: ['platform', 'ram'], msg: `${b.platform.name} använder ${b.platform.ram.join('/')}, minnet är ${b.ram.type}` },
     (b) => b.mobo && b.cpu && b.mobo.socket !== b.cpu.socket &&
       { level: 'error', cats: ['mobo', 'cpu'], msg: `Sockel ${b.cpu.socket} passar inte moderkortets ${b.mobo.socket}` },
     (b) => b.mobo && b.ram && b.mobo.ram !== b.ram.type &&
@@ -177,7 +185,7 @@
     rx9070: 105, rx9070xt: 119, rtx5070ti: 126, rtx5080: 141, rtx5090: 190 };
   // CPU: relativ spelprestanda (CPU-begränsat), Ryzen 7 9800X3D = 100 (ComputerBase CPU-ranking aug 2026;
   // 5600/5700X3D/7600/9950X/12100F/12400F interpolerade från äldre CB- och TechSpot-tester).
-  const CPU_PERF = { 'r5-5600': 54, 'r7-5700x3d': 67, 'r5-7600': 65, 'r5-9600x': 69, 'r7-7800x3d': 88, 'r7-9800x3d': 100, 'r9-9950x': 74,
+  const CPU_PERF = { 'r5-5500f': 49, 'r5-5600': 54, 'r7-5700x3d': 67, 'r5-7600': 65, 'r5-9600x': 69, 'r7-7800x3d': 88, 'r7-9800x3d': 100, 'r9-9950x': 74,
     'i3-12100f': 49, 'i5-12400f': 56, 'i5-14600kf': 73, 'i7-14700k': 78, 'cu5-245k': 71, 'cu7-265k': 73, 'cu9-285k': 76 };
 
   // Referens: RTX 5070 (gpu) och 9800X3D-tak (cpu) i 1080p, höga inställningar, utan uppskalning/frame gen/RT.
@@ -264,7 +272,7 @@
 
     // Fyll fria kategorier med billigaste giltiga alternativ, i beroendeordning.
     function repair(x, keep) {
-      const order = ['form', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
+      const order = ['form', 'platform', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
       for (const c of order) {
         if (!free.includes(c) || c === keep) continue;
         const bad = !x[c] || conflicts(c, x[c], x).length;
@@ -315,7 +323,7 @@
       const base = value(b), baseCost = cost(b);
       let best = null;
       for (const c of free) {
-        if (c === 'form') continue;
+        if (c === 'form' || c === 'platform') continue;
         for (const it of items[c]) {
           if (it === b[c]) continue;
           if (itemScore(c, it, items[c]) <= itemScore(c, b[c], items[c])) continue;
@@ -336,7 +344,7 @@
   }
 
   // ---- Uppgraderingar: vad kostar det att byta in en del, och vad mer måste bytas? ----
-  const SWAP_ORDER = ['form', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
+  const SWAP_ORDER = ['form', 'platform', 'cpu', 'mobo', 'ram', 'gpu', 'case', 'cooler', 'storage', 'psu', 'fans', 'rgb'];
   // Byter in `item` i `cat` och ersätter delar som då krockar med billigaste delen som passar.
   function swapIn(items, build, cat, item, price) {
     const b = Object.assign({}, build, { [cat]: item });

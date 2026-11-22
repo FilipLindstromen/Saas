@@ -31,13 +31,13 @@ export function buildContext(sel, used, budget) {
     if (it) b[cat] = it;
   }
   const price = (cat, it) => (used ? C.usedPrice(it, catById[cat]) : it.price);
-  const total = Object.entries(b).reduce((s, [c, it]) => s + (c === 'form' ? 0 : price(c, it)), 0);
+  const total = Object.entries(b).reduce((s, [c, it]) => s + (c === 'form' || c === 'platform' ? 0 : price(c, it)), 0);
   const fps = C.estimateFps(b);
   const up = C.upgradeOptions(items, b, price);
   return {
     priceMode: used ? 'begagnat (Blocket/Tradera-nivå)' : 'nytt – lägsta pris hos Proshop/Webhallen 21 nov 2026 (priceEstimated = uppskattning)',
     budget, total, budgetLeft: budget ? budget - total : null,
-    build: categories.map((c) => ({ category: c.name, part: b[c.id] ? b[c.id].name : null, price: b[c.id] && c.id !== 'form' ? price(c.id, b[c.id]) : null, specs: b[c.id] ? specsOf(b[c.id]) : null, stores: b[c.id]?.stores?.map((s) => ({ shop: s.shop, price: s.price, inStock: s.stock !== false, campaign: !!s.campaign })) || null, priceEstimated: !!b[c.id]?.priceEstimated, good: b[c.id]?.good, bad: b[c.id]?.bad })),
+    build: categories.map((c) => ({ category: c.name, part: b[c.id] ? b[c.id].name : null, price: b[c.id] && c.id !== 'form' && c.id !== 'platform' ? price(c.id, b[c.id]) : null, specs: b[c.id] ? specsOf(b[c.id]) : null, stores: b[c.id]?.stores?.map((s) => ({ shop: s.shop, price: s.price, inStock: s.stock !== false, campaign: !!s.campaign })) || null, priceEstimated: !!b[c.id]?.priceEstimated, good: b[c.id]?.good, bad: b[c.id]?.bad })),
     compatibility: C.issues(b).map((i) => ({ level: i.level === 'error' ? 'fel' : 'varning', parts: i.cats.map((c) => catById[c].name), message: i.msg })),
     power: (b.cpu || b.gpu) ? { loadW: C.powerDraw(b), recommendedPsuW: C.recommendedWatt(b) } : null,
     fpsEstimate: fps ? { settings: 'Höga inställningar, utan DLSS/FSR/frame gen, uppskattning', resolutions: C.RES.map((r) => r.id), games: fps } : null,

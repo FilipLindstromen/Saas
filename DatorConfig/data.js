@@ -7,6 +7,8 @@
   const categories = [
     { id: 'form', name: 'Formfaktor', icon: '▣', required: true, usedFactor: 1,
       desc: 'Storleken på bygget. ATX ger mest plats och flest kortplatser, mATX ger en mindre och ofta billigare dator och Mini-ITX den allra minsta.' },
+    { id: 'platform', name: 'Plattform', icon: '⬢', required: true, usedFactor: 1,
+      desc: 'Vilken processorsockel bygget ska ha. Avgör vilka processorer, moderkort, kylare och minnen (DDR4/DDR5) som passar.' },
     { id: 'case', name: 'Chassi', icon: '⬚', usedFactor: 0.6,
       desc: 'Lådan allt sitter i. Avgör hur stora grafikkort, kylare och radiatorer som får plats och hur bra luftflödet blir.' },
     { id: 'mobo', name: 'Moderkort', icon: '▦', usedFactor: 0.6,
@@ -43,6 +45,17 @@
       { id: 'itx', name: 'Mini-ITX', brand: 'Small form factor', price: 0, ff: 'ITX',
         good: ['Minsta möjliga dator – får plats var som helst', 'Lätt att ta med sig', 'Snygg på skrivbordet'],
         bad: ['Bara 2 RAM-platser och ett PCIe-kort', 'Ofta SFX-nätaggregat och låga kylare', 'Dyrare och trängre att bygga i'] },
+    ],
+
+    platform: [
+      { id: 'am5', name: 'AMD AM5', brand: 'Ryzen 7000/9000', price: 0, socket: 'AM5', ram: ['DDR5'], cpus: 'Ryzen 5 7600 – Ryzen 9 9950X',
+        good: ['Snabbaste spelprocessorerna (X3D)', 'AMD stödjer AM5 i flera år till – lätt att uppgradera', 'DDR5 och PCIe 5.0'], bad: ['DDR5-minne är dyrt just nu'] },
+      { id: 'am4', name: 'AMD AM4', brand: 'Ryzen 5000', price: 0, socket: 'AM4', ram: ['DDR4'], cpus: 'Ryzen 5 5600 – Ryzen 7 5700X3D',
+        good: ['Billigaste vägen till ett bra spelbygge', 'Billigare DDR4-minne', 'Gott om billiga moderkort'], bad: ['Uttjänt plattform – inga nya processorer', 'Ingen PCIe 5.0'] },
+      { id: 'lga1851', name: 'Intel LGA1851', brand: 'Core Ultra 200', price: 0, socket: 'LGA1851', ram: ['DDR5'], cpus: 'Core Ultra 5 245K – Ultra 9 285K',
+        good: ['Starka i produktivitet', 'Thunderbolt och WiFi 7 på många kort'], bad: ['Svagare i spel än AMD X3D', 'Dyra moderkort'] },
+      { id: 'lga1700', name: 'Intel LGA1700', brand: 'Core 12–14 gen', price: 0, socket: 'LGA1700', ram: ['DDR4', 'DDR5'], cpus: 'Core i3-12100F – Core i7-14700K',
+        good: ['Fungerar med både DDR4 och DDR5', 'Billiga processorer'], bad: ['Uttjänt plattform – inga nya processorer', 'Strömtörstiga K-processorer'] },
     ],
 
     case: [
@@ -446,6 +459,8 @@
     ],
 
     cpu: [
+      { id: 'r5-5500f', name: 'AMD Ryzen 5 5500F', brand: 'AMD', price: 1189, socket: AM4, ram: ['DDR4'], cores: '6/12', tdp: 65, igpu: false, boxCooler: true, stores: [{ shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/402025', price: 1189 }],
+        good: ['Billigaste 6-kärniga processorn', 'Kylare ingår (Wraith Stealth)'], bad: ['Ingen integrerad grafik', 'Lite långsammare än Ryzen 5 5600 (mindre cache, PCIe 3.0)'] },
       { id: 'r5-5600', name: 'AMD Ryzen 5 5600', brand: 'AMD', price: 1100, socket: AM4, ram: ['DDR4'], cores: '6/12', tdp: 65, igpu: false, boxCooler: true, priceEstimated: true,
         good: ['Galet prisvärd', 'Kylare ingår'], bad: ['Ingen integrerad grafik', 'AM4 – ingen uppgradering'] },
       { id: 'r7-5700x3d', name: 'AMD Ryzen 7 5700X3D', brand: 'AMD', price: 2510, socket: AM4, ram: ['DDR4'], cores: '8/16', tdp: 105, igpu: false, priceEstimated: true,
@@ -1066,7 +1081,7 @@
         good: ['Klarar e-sport i 1080p', 'DLSS 2'], bad: ['Långsamt för priset', 'Äldre generation'] },
       { id: 'rtx5050', name: 'NVIDIA GeForce RTX 5050 8 GB', brand: 'NVIDIA', price: 5699, vram: 8, length: 230, tdp: 130, stores: [{ shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/392799', price: 5699 }],
         good: ['Nyaste generationen till lågt pris', 'DLSS 4 med Multi Frame Gen'], bad: ['Bara 8 GB VRAM', 'Ungefär som RTX 4060'] },
-      { id: 'rx9060xt-8', name: 'AMD Radeon RX 9060 XT 8 GB', brand: 'AMD', price: 6999, vram: 8, length: 255, tdp: 150, stores: [{ shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/385932', price: 6999 }],
+      { id: 'rx9060xt-8', name: 'AMD Radeon RX 9060 XT 8 GB', brand: 'AMD', price: 4090, vram: 8, length: 255, tdp: 150, stores: [{ shop: 'Elgiganten', url: 'https://www.elgiganten.se/product/gaming/datorkomponenter/grafikkort-gpu/acer-nitro-radeon-rx-9060-xt-8gb-grafikkort-svart-oc/1134958', price: 4090, campaign: true }, { shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/385932', price: 6999 }],
         good: ['Samma chip som 16 GB-versionen', 'FSR 4'], bad: ['8 GB VRAM begränsar i nya spel', '16 GB-versionen är värd mellanskillnaden'] },
       { id: 'rtx5060ti-8', name: 'NVIDIA GeForce RTX 5060 Ti 8 GB', brand: 'NVIDIA', price: 9490, vram: 8, length: 270, tdp: 180, stores: [{ shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/384741', price: 9490 }],
         good: ['Snabbt chip', 'DLSS 4'], bad: ['8 GB VRAM – tappar mycket i 1440p/4K', 'Nästan samma pris som 16 GB-versionen'] },
