@@ -185,7 +185,7 @@
     rx9070: 105, rx9070xt: 119, rtx5070ti: 126, rtx5080: 141, rtx5090: 190 };
   // CPU: relativ spelprestanda (CPU-begränsat), Ryzen 7 9800X3D = 100 (ComputerBase CPU-ranking aug 2026;
   // 5600/5700X3D/7600/9950X/12100F/12400F interpolerade från äldre CB- och TechSpot-tester).
-  const CPU_PERF = { 'r5-5500f': 49, 'r5-5600': 54, 'r7-5700x3d': 67, 'r5-7600': 65, 'r5-9600x': 69, 'r7-7800x3d': 88, 'r7-9800x3d': 100, 'r9-9950x': 74,
+  const CPU_PERF = { 'r5-5500': 49, 'r5-5500f': 49, 'r5-5600': 54, 'r7-5700x3d': 67, 'r5-7600': 65, 'r5-9600x': 69, 'r7-7800x3d': 88, 'r7-9800x3d': 100, 'r9-9950x': 74,
     'i3-12100f': 49, 'i5-12400f': 56, 'i5-14600kf': 73, 'i7-14700k': 78, 'cu5-245k': 71, 'cu7-265k': 73, 'cu9-285k': 76 };
 
   // Referens: RTX 5070 (gpu) och 9800X3D-tak (cpu) i 1080p, höga inställningar, utan uppskalning/frame gen/RT.

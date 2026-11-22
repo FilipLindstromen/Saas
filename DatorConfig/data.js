@@ -459,6 +459,8 @@
     ],
 
     cpu: [
+      { id: 'r5-5500', name: 'AMD Ryzen 5 5500', brand: 'AMD', price: 989, socket: AM4, ram: ['DDR4'], cores: '6/12', tdp: 65, igpu: false, boxCooler: true, stores: [{ shop: 'Proshop', url: 'https://www.proshop.se/CPU/AMD-Ryzen-5-5500-Wraith-Stealth-CPU-6-kaernor-36-GHz-AMD-AM4-AMD-Boxed-med-kylare/3056701', price: 989 }],
+        good: ['Billigaste 6-kärniga processorn', 'Wraith Stealth-kylare ingår'], bad: ['Ingen integrerad grafik', 'Lite långsammare än Ryzen 5 5600 (mindre cache, PCIe 3.0)'] },
       { id: 'r5-5500f', name: 'AMD Ryzen 5 5500F', brand: 'AMD', price: 1189, socket: AM4, ram: ['DDR4'], cores: '6/12', tdp: 65, igpu: false, boxCooler: true, stores: [{ shop: 'Webhallen', url: 'https://www.webhallen.com/se/product/402025', price: 1189 }],
         good: ['Billigaste 6-kärniga processorn', 'Kylare ingår (Wraith Stealth)'], bad: ['Ingen integrerad grafik', 'Lite långsammare än Ryzen 5 5600 (mindre cache, PCIe 3.0)'] },
       { id: 'r5-5600', name: 'AMD Ryzen 5 5600', brand: 'AMD', price: 1100, socket: AM4, ram: ['DDR4'], cores: '6/12', tdp: 65, igpu: false, boxCooler: true, priceEstimated: true,
