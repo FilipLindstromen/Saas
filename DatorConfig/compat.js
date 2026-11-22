@@ -94,7 +94,8 @@
   function analyze(b) {
     const pros = []; const cons = [];
     const add = (list, score, text) => list.push({ score, text });
-    const gpuTier = b.gpu ? (b.gpu.integrated ? 0 : b.gpu.price >= 13000 ? 5 : b.gpu.price >= 9000 ? 4 : b.gpu.price >= 6500 ? 3 : b.gpu.price >= 4000 ? 2 : 1) : 0;
+    const gp = b.gpu ? (b.gpu.integrated ? 0 : GPU_PERF[b.gpu.id] || 50) : 0;
+    const gpuTier = !b.gpu || b.gpu.integrated || gp < 15 ? 0 : gp >= 140 ? 5 : gp >= 115 ? 4 : gp >= 90 ? 3 : gp >= 60 ? 2 : 1;
     const cores = b.cpu ? parseInt(b.cpu.cores, 10) : 0;
     const x3d = b.cpu && /X3D/.test(b.cpu.name);
     const ramGb = b.ram ? b.ram.size : 0;
@@ -170,7 +171,9 @@
   // ---- Prestanda: relativa index (RTX 5070 = 100 för GPU, Ryzen 7 9800X3D = 100 för CPU i spel) ----
   // ---- Prestanda (kalibrerat nov 2026) ----
   // GPU: relativ prestanda i 1440p raster, RTX 5070 = 100 (ComputerBase grafikkortsranking okt 2026, 22 spel).
-  const GPU_PERF = { igpu: 5, rtx4060: 49, rtx5060: 58, 'arc-b580': 50, rx9060xt: 72, rtx5060ti: 75, rx7800xt: 83, rtx5070: 100,
+  // gt1030, rtx3050-6/-8, rtx5050, rx9060xt-8 och rx9070gre är interpolerade från närliggande kort (uppskattning);
+  // rtx5060ti-8 = 68 enligt ComputerBase.
+  const GPU_PERF = { igpu: 5, gt1030: 7, 'rtx3050-6': 24, 'rtx3050-8': 32, rtx5050: 47, 'rx9060xt-8': 68, 'rtx5060ti-8': 68, rx9070gre: 92, rtx4060: 49, rtx5060: 58, 'arc-b580': 50, rx9060xt: 72, rtx5060ti: 75, rx7800xt: 83, rtx5070: 100,
     rx9070: 105, rx9070xt: 119, rtx5070ti: 126, rtx5080: 141, rtx5090: 190 };
   // CPU: relativ spelprestanda (CPU-begränsat), Ryzen 7 9800X3D = 100 (ComputerBase CPU-ranking aug 2026;
   // 5600/5700X3D/7600/9950X/12100F/12400F interpolerade från äldre CB- och TechSpot-tester).
