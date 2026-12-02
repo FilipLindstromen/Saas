@@ -5,6 +5,6 @@
   "description": "Swedish spelling game",
   "scripts": {
     "dev": "node server.cjs",
-    "test": "node game.test.cjs"
+    "test": "node game.test.cjs && node progress.test.cjs"
   }
 }

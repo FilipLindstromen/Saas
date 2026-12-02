@@ -1,4 +1,7 @@
-/* Flerval (multiple choice, from LinguaFlash): a Swedish word, pick the right translation of four. */
+/*
+ * Flerval (multiple choice, from LinguaFlash): a Swedish word, pick the right translation of four.
+ * Also runs the daily challenge: 60 seconds, the same words for everyone, no power-ups.
+ */
 (function () {
   const UI = window.SpellUI;
   const G = window.SpellGame;
@@ -8,17 +11,45 @@
 
   let q = null;
   let raf = 0;
+  let power = null;
 
-  function start({ pairs, lang, settings }) {
+  function start({ pairs, lang, settings, ordered = false, daily = false }) {
+    const sessionMs = daily ? 60000 : settings.session ? settings.session * 60000 : null;
     q = {
-      pairs, lang,
-      queue: P.shuffle(pairs.map((_, i) => i)),
+      pairs, lang, daily,
+      // Ordered: the caller already put missed/due words first (or fixed the daily order).
+      queue: ordered ? pairs.map((_, i) => i) : P.shuffle(pairs.map((_, i) => i)),
       pos: -1,
-      score: 0, streak: 0, bestStreak: 0, correct: 0, answered: 0, missed: [],
-      sessionMs: settings.session ? settings.session * 60000 : null,
-      remaining: settings.session ? settings.session * 60000 : null,
-      elapsed: 0, last: 0, locked: true,
+      score: 0, streak: 0, bestStreak: 0, correct: 0, answered: 0, missed: [], log: [],
+      sessionMs, remaining: sessionMs,
+      elapsed: 0, last: 0, locked: true, shield: false, frozenUntil: 0,
     };
+    $('quiz-card').classList.remove('is-hot');
+    $('quiz-daily').hidden = !daily;
+    power = power || window.SpellMeta.createPowerBar($('quiz-powerups'), {
+      fifty: () => {
+        if (!q || q.locked) return false;
+        const wrong = [...document.querySelectorAll('#quiz-options .choice:not(.is-gone)')].filter((b) => Number(b.dataset.index) !== q.target);
+        if (!wrong.length) return false;
+        P.shuffle(wrong).slice(0, Math.min(2, wrong.length)).forEach((b) => { b.classList.add('is-gone'); b.disabled = true; });
+        return true;
+      },
+      freeze: () => {
+        if (!q || q.locked || performance.now() < q.frozenUntil) return false;
+        q.frozenUntil = performance.now() + 5000;
+        UI.banner('❄ Frys', 'Bonusklockan står still i 5 sekunder.');
+        return true;
+      },
+      second: () => {
+        if (!q || q.shield) return false;
+        q.shield = true;
+        $('quiz-shield').hidden = false;
+        return true;
+      },
+    });
+    $('quiz-powerups').hidden = daily;
+    $('quiz-shield').hidden = true;
+    power.reset();
     renderHud();
     UI.show('quiz');
     next();
@@ -50,7 +81,10 @@
     q.target = target;
     q.options = P.shuffle([target, ...wrong]);
     q.elapsed = 0;
+    q.frozenUntil = 0;
     q.locked = false;
+    $('quiz-revenge').hidden = q.daily || !window.SpellMeta.isRevenge(q.lang, pair.en);
+    power.lock(false);
 
     const card = $('quiz-card');
     card.classList.remove('is-correct', 'is-wrong', 'shake', 'enter');
@@ -81,7 +115,9 @@
     if (!q) return;
     const dt = document.hidden ? 0 : now - q.last;
     q.last = now;
-    if (!q.locked) q.elapsed += dt;
+    const frozen = now < q.frozenUntil;
+    if (!q.locked && !frozen) q.elapsed += dt;
+    $('quiz-timer').classList.toggle('is-frozen', frozen);
     if (q.sessionMs) {
       q.remaining -= dt;
       $('quiz-clock').textContent = clock(q.remaining);
@@ -103,8 +139,13 @@
     if (!q || q.locked) return;
     q.locked = true;
     q.answered++;
+    power.lock(true);
     const pair = q.pairs[q.target];
     const ok = index === q.target;
+    q.log.push(ok);
+    window.SpellMeta.answer({ lang: q.lang, word: pair.en, ok, ms: q.elapsed });
+    const shielded = !ok && q.shield;
+    if (shielded) { q.shield = false; $('quiz-shield').hidden = true; }
     document.querySelectorAll('#quiz-options .choice').forEach((b) => {
       b.disabled = true;
       const i = Number(b.dataset.index);
@@ -125,13 +166,14 @@
       UI.popPoints($('quiz-pop'), '+' + gained.toLocaleString('sv-SE'));
       UI.sfx.correct();
       UI.buzz(12);
-      if (multiplier > prevMult) UI.banner(`×${multiplier}`, 'Multiplikator');
+      if (multiplier > prevMult) { UI.banner(`×${multiplier}`, multiplier >= 3 ? 'I farten!' : 'Multiplikator'); UI.sfx.combo(); }
       UI.bumpMult($('quiz-mult'), multiplier > prevMult);
+      card.classList.toggle('is-hot', multiplier >= 3);
     } else {
-      q.streak = 0;
+      if (!shielded) { q.streak = 0; card.classList.remove('is-hot'); }
       q.missed.push({ word: pair.en, note: pair.sv });
       card.classList.add('is-wrong', 'shake');
-      UI.popPoints($('quiz-pop'), 'Fel', true);
+      UI.popPoints($('quiz-pop'), shielded ? '🛡 Sviten räddad!' : 'Fel', true);
       UI.sfx.wrong();
       UI.buzz([30, 40, 30]);
     }
@@ -166,6 +208,7 @@
         [g.answered, 'Frågor'],
       ],
       missed: g.missed,
+      daily: g.daily ? { log: g.log, correct: g.correct, answered: g.answered, lang: g.lang } : null,
     });
   }
 
@@ -177,7 +220,8 @@
       if (!q) return;
       if (e.key === 'Escape') return finish();
       const n = Number(e.key);
-      if (!q.locked && n >= 1 && n <= q.options.length) answer(q.options[n - 1]);
+      const btn = $('quiz-options').children[n - 1];
+      if (!q.locked && n >= 1 && n <= q.options.length && btn && !btn.disabled) answer(q.options[n - 1]);
     },
   };
 })();

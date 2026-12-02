@@ -100,6 +100,7 @@
     b.attempts++;
     const pair = b.pairs[b.round.target];
     if (index !== b.round.target) {
+      if (!b.errors.length) window.SpellMeta.answer({ lang: b.lang, word: pair.en, ok: false });
       b.errors.push(index);
       b.missed.set(pair.en, pair.sv);
       b.score = Math.max(0, b.score - 100);
@@ -113,6 +114,7 @@
       return;
     }
     b.locked = true;
+    if (!b.errors.length) window.SpellMeta.answer({ lang: b.lang, word: pair.en, ok: true, ms: b.elapsed });
     const earned = P.bentoPoints(b.elapsed, b.errors.length);
     b.time += b.elapsed;
     b.score += earned;

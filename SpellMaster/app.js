@@ -12,11 +12,16 @@
   // Two tracks: Lär dig (calm, no score) and Utmaning (scored games). Learn gets more modes later.
   const MODES = {
     flash: { name: 'Flash', icon: '⚡', desc: 'Ett ord i taget', track: 'learn' },
+    listen: { name: 'Lyssna', icon: '🎧', desc: 'Hör ordet, välj rätt', track: 'learn' },
+    build: { name: 'Bygg ordet', icon: '🧱', desc: 'Lägg bokstäverna i ordning', track: 'learn' },
+    memory: { name: 'Memory', icon: '🃏', desc: 'Vänd och hitta paren', track: 'learn' },
     spell: { name: 'Stavning', icon: '✏️', desc: 'Välj rätt stavning', track: 'challenge' },
     vocab: { name: 'Glosor', icon: '📚', desc: 'Fyll i glosan', track: 'challenge' },
+    type: { name: 'Skriv', icon: '⌨️', desc: 'Skriv hela ordet · ×2 poäng', track: 'challenge' },
     quiz: { name: 'Flerval', icon: '☑️', desc: 'Välj översättningen', track: 'challenge' },
     mix: { name: 'Mix', icon: '🔀', desc: 'Läs, sedan fråga', track: 'challenge' },
     bento: { name: 'Bento', icon: '🍱', desc: 'Matcha bildrutor', track: 'challenge' },
+    duel: { name: 'Duell', icon: '🤝', desc: 'Två spelare, en skärm', track: 'challenge' },
   };
   const TRACKS = {
     learn: {
@@ -38,9 +43,16 @@
     quiz: 'M4 4h16v16H4zM8 12l3 3 6-7',
     mix: 'M3 6h4l10 12h4m-4-4 4 4-4 4M3 18h4L17 6h4m-4-4 4 4-4 4',
     bento: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    listen: 'M3 14v-2a9 9 0 0118 0v2M3 14h3v6H4a1 1 0 01-1-1zM21 14h-3v6h2a1 1 0 001-1z',
+    build: 'M3 15h8v6H3zM13 15h8v6h-8zM8 8h8v6H8zM10 3h4v4h-4z',
+    memory: 'M4 5h9v14H4zM11 3h9v14',
+    type: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',
+    duel: 'M8 11a3 3 0 100-6 3 3 0 000 6zM16 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0',
   };
-  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento']; // use a word list
-  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2 };
+  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento', 'listen', 'build', 'memory', 'type', 'duel']; // use a word list
+  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2, listen: 2, memory: 2, duel: 2 };
+  // These modes put missed and due words first (spaced repetition).
+  const ORDERED_MODES = ['quiz', 'listen', 'build', 'memory', 'type'];
 
   const store = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -115,10 +127,11 @@
         : `spellmaster.best.vocab.${settings.vocabLang}.${settings.source}`) +
         (settings.timer === 'quick' ? '' : '.' + settings.timer);
     }
+    if (m === 'type') return `spellmaster.best.type.${settings.vocabLang}.${settings.source}.${settings.timer}`;
     if (m === 'quiz' || m === 'bento') return `spellmaster.best.${m}.${settings.vocabLang}.${settings.source}.${settings.session || 'all'}`;
-    return null; // Flash and Mix have no score
+    return null; // Learn modes, Mix and Duell have no record
   }
-  const bestScore = () => (bestKey() ? Number(store.get(bestKey())) || 0 : 0);
+  const bestScore = (key = bestKey()) => (key ? Number(store.get(key)) || 0 : 0);
 
   let s = null; // current spelling/vocab game
   let raf = 0;
@@ -169,7 +182,7 @@
       b.querySelector('strong').textContent = t.name;
       b.querySelector('small').textContent = t.desc;
       const names = modesIn(id).map((m) => MODES[m].name);
-      b.querySelector('.track-modes').textContent = id === 'learn' ? names.join(' · ') + ' · fler kommer snart' : names.join(' · ');
+      b.querySelector('.track-modes').textContent = names.join(' · ');
       b.onclick = pick(() => { settings.track = id; settings.mode = settings.modeByTrack[id]; });
       wrap.appendChild(b);
     }
@@ -181,8 +194,9 @@
     $('enter-label').textContent = TRACKS[settings.track].cta;
     const learnCount = modesIn('learn').length;
     const challengeCount = modesIn('challenge').length;
-    $('title-foot').textContent = `${learnCount} inlärningsläge · ${challengeCount} utmaningar · Din egen takt`;
+    $('title-foot').textContent = `${learnCount} inlärningslägen · ${challengeCount} utmaningar · Din egen takt`;
     updateTitleNote();
+    window.SpellMeta?.renderHub();
   }
 
   /** Warn on the start screen when the chosen word list is empty. */
@@ -216,13 +230,6 @@
       b.onclick = pick(() => { settings.mode = id; settings.modeByTrack[settings.track] = id; });
       wrap.appendChild(b);
     }
-    if (settings.track === 'learn') {
-      const soon = document.createElement('div');
-      soon.className = 'mode mode-soon';
-      soon.setAttribute('aria-hidden', 'true');
-      soon.innerHTML = '<span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>Fler sätt</strong><small>Nya inlärningslägen kommer snart.</small>';
-      wrap.appendChild(soon);
-    }
   }
 
   const BLURBS = {
@@ -232,6 +239,11 @@
     quiz: () => `Ett svenskt ord visas. Välj rätt ord på ${langName()} bland fyra.`,
     mix: () => 'Läs tre ordpar i Flash, svara sedan på en fråga om ett av dem.',
     bento: () => `Hitta bildrutan med ordet på ${langName()} som betyder samma sak som det svenska ordet.`,
+    listen: () => `Ordet läses upp på ${langName()}. Välj rätt stavning bland fyra – träna örat och ögat samtidigt.`,
+    build: () => `Det svenska ordet visas. Tryck på bokstäverna i rätt ordning och bygg ordet på ${langName()}.`,
+    memory: () => 'Vänd två kort i taget och hitta paren: det svenska ordet och översättningen.',
+    type: () => `Det svenska ordet visas. Skriv hela ordet på ${langName()} – svårast, så du får dubbla poäng.`,
+    duel: () => 'Två spelare turas om på samma skärm. Tio frågor var – flest poäng vinner.',
   };
   const langName = () => LANGUAGES[settings.vocabLang].swedishName.toLowerCase();
 
@@ -420,8 +432,19 @@
 
   // ---------- Sound & haptics ----------
   let audio = null;
+  // Sound packs from the shop change the waveform, pitch and loudness of every tone.
+  const SOUND_PACKS = {
+    classic: { type: null, pitch: 1, gain: 1 },
+    retro: { type: 'square', pitch: 1, gain: 0.45 },
+    soft: { type: 'triangle', pitch: 0.5, gain: 1.3 },
+  };
+  let packOverride = null;
   function tone(freq, start, dur, type = 'sine', gain = 0.06) {
     try {
+      const pack = SOUND_PACKS[packOverride || window.SpellMeta?.sound()] || SOUND_PACKS.classic;
+      type = pack.type || type;
+      freq *= pack.pitch;
+      gain *= pack.gain;
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       const t = audio.currentTime + start;
       const osc = audio.createOscillator();
@@ -440,6 +463,15 @@
     correct() { tone(880, 0, 0.12); tone(1318.5, 0.07, 0.18); },
     wrong() { tone(220, 0, 0.25, 'triangle', 0.08); },
     level() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.08, 0.2)); },
+    /** Player level-up, achievements: a longer, brighter run. */
+    fanfare() {
+      [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i * 0.09, i === 6 ? 0.5 : 0.18, 'sine', 0.07));
+    },
+    combo() { tone(1046.5, 0, 0.1); tone(1568, 0.06, 0.16); },
+    power() { tone(660, 0, 0.08, 'sine', 0.05); tone(990, 0.05, 0.12, 'sine', 0.05); },
+    coin() { tone(988, 0, 0.08); tone(1318.5, 0.07, 0.22); },
+    tile() { tone(740, 0, 0.06, 'sine', 0.04); },
+    preview(pack) { packOverride = pack; sfx.correct(); packOverride = null; setTimeout(() => { packOverride = pack; sfx.level(); packOverride = null; }, 350); },
   };
   let touched = false;
   window.addEventListener('pointerdown', () => { touched = true; }, { once: true });
@@ -452,25 +484,31 @@
     return voices.find((v) => v.lang && v.lang.replace('_', '-') === code) ||
       voices.find((v) => v.lang && v.lang.startsWith(prefix)) || null;
   }
-  function speak(word) {
-    const code = LANGUAGES[s ? s.lang : activeLang()].speech;
+  /** Read a word aloud with the browser voice. Returns false when no voice is available. */
+  function speak(word, lang = s ? s.lang : activeLang()) {
+    const code = LANGUAGES[lang].speech;
     const voice = voiceFor(code);
-    if (!voice) return;
+    if (!voice) return false;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
     u.voice = voice;
     u.lang = code;
     u.rate = 0.9;
     speechSynthesis.speak(u);
+    return true;
   }
 
   // ---------- Starting a mode ----------
   function start() {
     const mode = settings.mode;
     if (mode === 'spell' || mode === 'vocab') return startGame();
-    const pairs = P.toPairs(vocabList());
+    let pairs = P.toPairs(vocabList());
     if (pairs.length < (MIN_PAIRS[mode] || 1)) return renderHome();
-    const run = (photos) => window.SpellModes[mode].start({ pairs, photos, lang: settings.vocabLang, settings });
+    if (ORDERED_MODES.includes(mode)) pairs = window.SpellMeta.order(settings.vocabLang, P.shuffle(pairs), (p) => p.en);
+    const run = (photos) => {
+      window.SpellMeta.beginRound({ mode });
+      window.SpellModes[mode].start({ pairs, photos, lang: settings.vocabLang, settings, ordered: ORDERED_MODES.includes(mode) });
+    };
     const wantsPhotos = mode === 'bento' || ((mode === 'flash' || mode === 'mix') && settings.training.photos);
     if (wantsPhotos) loadPhotos(pairs, run);
     else run({});
@@ -528,10 +566,15 @@
       $('play-note').textContent = 'Inga ord i listan gick att göra uppgifter av. Prova Flash eller Flerval.';
       return;
     }
+    const lang = activeLang();
+    window.SpellMeta.beginRound({ mode: settings.mode });
     s = {
       mode: settings.mode,
-      lang: activeLang(),
-      queue: G.shuffle(queue),
+      lang,
+      // Missed and due words come first: spaced repetition.
+      queue: window.SpellMeta.order(lang, G.shuffle(queue), (c) => c.word),
+      shield: false,
+      frozenUntil: 0,
       index: -1,
       score: 0,
       streak: 0,
@@ -551,6 +594,8 @@
     const l = LANGUAGES[s.lang];
     $('card-lang').textContent = `${l.flag} ${l.name}`;
     $('card').classList.toggle('is-vocab', s.mode === 'vocab');
+    $('card').classList.remove('is-hot');
+    gamePower.reset();
     renderHud();
     show('game');
     next();
@@ -564,7 +609,11 @@
     s.locked = false;
     s.timeLimit = (G.timeForLevel(s.level) + (s.mode === 'vocab' ? 2 : 0)) * (TIMERS[s.timer].factor || 1);
     s.timeLeft = s.timeLimit;
+    s.frozenUntil = 0;
+    s.shownAt = performance.now();
     $('speak').hidden = true;
+    $('revenge').hidden = !window.SpellMeta.isRevenge(s.lang, s.current.word);
+    gamePower.lock(false);
     const t = $('translation');
     // Glosor: the Swedish word is always shown, above the foreign word.
     if (s.current.translation) {
@@ -671,11 +720,13 @@
     s.lastTick = performance.now();
     const tick = (now) => {
       if (!s || s.locked) return;
-      if (!s.paused) s.timeLeft -= (now - s.lastTick) / 1000;
+      const frozen = now < s.frozenUntil;
+      if (!s.paused && !frozen) s.timeLeft -= (now - s.lastTick) / 1000;
       s.lastTick = now;
       const frac = Math.max(0, s.timeLeft / s.timeLimit);
       fill.style.transform = `scaleX(${frac})`;
-      fill.classList.toggle('is-low', frac < 0.3);
+      fill.classList.toggle('is-low', frac < 0.3 && !frozen);
+      fill.classList.toggle('is-frozen', frozen);
       if (s.timeLeft <= 0) return answer(null);
       raf = requestAnimationFrame(tick);
     };
@@ -694,9 +745,14 @@
     s.locked = true;
     cancelAnimationFrame(raf);
     s.answered++;
+    gamePower.lock(true);
     const { answer: right, word, translation } = s.current;
     const ok = choice === right;
     const card = $('card');
+    window.SpellMeta.answer({ lang: s.lang, word, ok, ms: performance.now() - s.shownAt });
+    // Andra chans: this miss costs neither a life nor the streak.
+    const shielded = !ok && s.shield;
+    if (shielded) { s.shield = false; renderShield(); }
 
     document.querySelectorAll('#options .option').forEach((b) => {
       b.disabled = true;
@@ -734,17 +790,18 @@
         banner(`Nivå ${s.level}`, earnedHeart ? '+1 hjärta! Ett extra liv.' : s.timer === 'off' ? 'Bra jobbat' : 'Snabbare nu');
         sfx.level();
       } else if (multiplier > prevMult) {
-        banner(`×${multiplier}`, 'Multiplikator');
+        banner(`×${multiplier}`, multiplier >= 3 ? 'I farten!' : 'Multiplikator');
+        sfx.combo();
       }
       bumpMult($('mult'), multiplier > prevMult);
+      card.classList.toggle('is-hot', multiplier >= 3);
       delay = translation ? 1500 : 900;
     } else {
-      s.streak = 0;
-      s.lives--;
+      if (!shielded) { s.streak = 0; s.lives--; card.classList.remove('is-hot'); }
       s.missed.push({ word, note: translation || (choice ? 'du valde ' + choice : 'tiden tog slut') });
       renderWord(right, 'wrong');
       card.classList.add('is-wrong', 'shake');
-      popPoints($('pop'), choice ? 'Fel' : 'Tiden ute', true);
+      popPoints($('pop'), shielded ? '🛡 Skyddad!' : choice ? 'Fel' : 'Tiden ute', true);
       sfx.wrong();
       buzz([30, 40, 30]);
       delay = translation ? 2400 : 1900;
@@ -754,6 +811,40 @@
     const game = s;
     setTimeout(() => { if (s === game) next(); }, delay);
   }
+
+  // ---------- Power-ups in Stavning & Glosor ----------
+  function renderShield() {
+    $('shield').hidden = !(s && s.shield);
+  }
+  const gamePower = {
+    bar: null,
+    ensure() {
+      this.bar = this.bar || window.SpellMeta.createPowerBar($('powerups'), {
+        fifty: () => {
+          if (!s || s.locked) return false;
+          const wrong = [...document.querySelectorAll('#options .option:not(.is-gone)')].filter((b) => b.dataset.value !== s.current.answer);
+          if (!wrong.length) return false;
+          G.shuffle(wrong).slice(0, Math.ceil(wrong.length / 2)).forEach((b) => { b.classList.add('is-gone'); b.disabled = true; });
+          return true;
+        },
+        freeze: () => {
+          if (!s || s.locked || s.timer === 'off' || performance.now() < s.frozenUntil) return false;
+          s.frozenUntil = performance.now() + 5000;
+          banner('❄ Frys', 'Klockan står still i 5 sekunder.');
+          return true;
+        },
+        second: () => {
+          if (!s || s.shield) return false;
+          s.shield = true;
+          renderShield();
+          return true;
+        },
+      });
+      return this.bar;
+    },
+    reset() { this.ensure().reset(); renderShield(); },
+    lock(on) { this.ensure().lock(on); },
+  };
 
   function popPoints(pop, text, bad) {
     pop.textContent = text;
@@ -798,16 +889,30 @@
     });
   }
 
-  /** Shared results screen. Saves a new record when the mode keeps one. */
-  function showResults({ score, stats, missed = [], practice = false }) {
-    const key = bestKey();
-    const isBest = Boolean(key) && score > bestScore();
+  /**
+   * Shared results screen. Saves a new record when the mode keeps one, closes the
+   * round for XP, quests and achievements, and shows what the round earned.
+   * `daily` = { log, correct, answered, lang } for the daily challenge.
+   */
+  function showResults({ score, stats, missed = [], practice = false, daily = null, title, message, modeName, scoreLabel }) {
+    const Meta = window.SpellMeta;
+    const key = daily ? 'spellmaster.best.daily' : bestKey();
+    const isBest = Boolean(key) && score > bestScore(key);
     if (isBest) store.set(key, String(score));
+    if (daily) Meta.saveDaily({ ...daily, score });
     $('new-best').hidden = !isBest;
-    $('result-mode').textContent = MODES[settings.mode].name + ' / Rundan klar';
-    $('results-title').textContent = isBest ? 'Nytt high score!' : 'Snyggt spelat!';
-    $('result-message').textContent = isBest ? 'Du slog ditt rekord. Redo för nästa utmaning?' : 'Varje runda gör dig lite vassare. Kör en till!';
-    $('score-label').textContent = practice ? 'Ordpar lästa' : 'Din poäng';
+    $('result-mode').textContent = (modeName || (daily ? 'Dagens utmaning' : MODES[settings.mode].name)) + ' / Rundan klar';
+    $('results-title').textContent = title || (isBest ? 'Nytt high score!' : 'Snyggt spelat!');
+    $('result-message').textContent = message || (daily ? 'Kom tillbaka i morgon för nya ord. Dela gärna ditt resultat!'
+      : isBest ? 'Du slog ditt rekord. Redo för nästa utmaning?' : 'Varje runda gör dig lite vassare. Kör en till!');
+    $('score-label').textContent = scoreLabel || (practice ? 'Ordpar lästa' : 'Din poäng');
+    $('share-daily').hidden = !daily;
+    $('again').hidden = Boolean(daily);
+    $('home-btn').textContent = daily ? 'Till startskärmen' : 'Välj spelläge';
+    $('home-btn').onclick = daily ? goTitle : renderHome;
+    const summary = Meta.inRound() ? Meta.endRound() : null;
+    Meta.renderRewards(summary);
+    if (isBest && !(summary && summary.levelUp)) setTimeout(() => { Meta.confetti(); sfx.fanfare(); }, 400);
 
     const wrap = $('stats');
     wrap.innerHTML = '';
@@ -833,7 +938,7 @@
 
     show('results');
     countUp($('final-score'), score);
-    $('again').focus();
+    (daily ? $('share-daily') : $('again')).focus();
   }
 
   function countUp(el, target) {
@@ -851,7 +956,9 @@
 
   // ---------- Wiring ----------
   $('enter-arcade').onclick = () => { renderHome(); $('home-title').setAttribute('tabindex', '-1'); $('home-title').focus(); };
-  $('title-back').onclick = () => { stopPhotos(); show('title-screen'); renderTitle(); $('enter-arcade').focus(); };
+  function goTitle() { stopPhotos(); show('title-screen'); renderTitle(); window.scrollTo(0, 0); $('enter-arcade').focus(); }
+  $('title-back').onclick = goTitle;
+  $('share-daily').onclick = () => window.SpellMeta.shareDaily();
   $('play').onclick = start;
   $('again').onclick = start;
   $('home-btn').onclick = renderHome;
@@ -867,11 +974,12 @@
     else if (active === 'home' && e.key === 'Escape') $('title-back').click();
     else if (active === 'game' && s && !s.locked) {
       const n = Number(e.key);
-      if (n >= 1 && n <= s.choices.length) answer(s.choices[n - 1]);
+      const btn = $('options').children[n - 1];
+      if (n >= 1 && n <= s.choices.length && btn && !btn.disabled) answer(s.choices[n - 1]);
       else if (e.key === 'Escape') $('quit').click();
     } else if (window.SpellModes[active]?.onKey) {
       window.SpellModes[active].onKey(e);
-    } else if (e.key === 'Enter' && (active === 'home' || active === 'results') && !$('play').disabled && !e.target.closest('button, a, summary')) {
+    } else if (e.key === 'Enter' && (active === 'home' || (active === 'results' && !$('again').hidden)) && !$('play').disabled && !e.target.closest('button, a, summary')) {
       e.preventDefault();
       start();
     }
@@ -883,8 +991,11 @@
   window.SpellModes = {};
   window.SpellUI = {
     $, show, store, settings, saveSettings, renderHome, showResults, sfx, buzz, banner, popPoints, bumpMult,
-    cycleTextSize, hintDisabled, LANGUAGES,
+    cycleTextSize, hintDisabled, LANGUAGES, MODES, TIMERS, vocabList, speak, voiceFor, goTitle,
   };
-  show('title-screen');
-  renderTitle();
+  // Wait for meta.js and the mode files, which load after this one.
+  document.addEventListener('DOMContentLoaded', () => {
+    show('title-screen');
+    renderTitle();
+  });
 })();

@@ -158,7 +158,10 @@
       const pairStart = f.index - token.wordIndexInPair;
       if (pairStart !== f.lastPairStart) {
         f.lastPairStart = pairStart;
-        if (token.repetition === 0 || token.repetition === undefined) f.pairCount++;
+        if (token.repetition === 0 || token.repetition === undefined) {
+          f.pairCount++;
+          window.SpellMeta.seen({ lang: f.lang, word: f.pairs[token.pairIndex]?.en });
+        }
         const prev = f.tokens[pairStart - 1];
         if (f.settings.training.pairFlash && pairStart > 0 && prev && prev.type !== 'quiz' && !token.repetition) {
           const o = $('flash-overlay');
@@ -240,6 +243,7 @@
     f.quizLocked = true;
     f.asked++;
     const ok = choice === pair;
+    window.SpellMeta.answer({ lang: f.lang, word: pair.en, ok });
     if (ok) { f.right++; UI.sfx.correct(); UI.buzz(12); } else { UI.sfx.wrong(); UI.buzz([30, 40, 30]); }
     [...$('flash-quiz-options').children].forEach((b, i) => {
       b.disabled = true;
