@@ -21,32 +21,14 @@
         <div class="letter-emblem" aria-hidden="true"><span>S</span><span>M</span><i>★</i></div>
         <h1 id="title-heading">SPELL<br><span>MASTER</span></h1>
         <p class="title-copy">Små ord. Stora vinster.<br>Utmana din stavning, hitta flytet och slå ditt rekord.</p>
-        <button class="btn btn-primary title-play" id="enter-arcade">Börja spela <span aria-hidden="true">→</span></button>
-        <p class="title-foot">6 spellägen · 3 språk · Din egen takt</p>
-      </div>
-      <div class="title-bottom"><span>ORD FÖR ORD. NIVÅ FÖR NIVÅ.</span><span>Tryck Enter för att börja</span></div>
-    </section>
-    <!-- Home -->
-    <section class="screen" id="home" aria-labelledby="home-title">
-      <div class="home-inner">
-        <div class="home-head">
-          <button class="menu-back" id="title-back" type="button">← Startskärm</button>
-          <p class="eyebrow">Välj din utmaning</p>
-          <h1 id="home-title">Dags att <span>levla upp.</span></h1>
-          <p class="tagline">Sex sätt att bli en mästare på ord.</p>
-          <div class="mode-grid" role="radiogroup" aria-label="Läge" id="modes"></div>
-          <p class="mode-blurb" id="mode-blurb"></p>
-        </div>
-
-        <div class="home-side">
-          <div class="loadout-heading"><span class="eyebrow">Gör dig redo</span><h2 id="selected-mode">Stavning</h2><p>Välj språk och ställ in din runda.</p></div>
-          <div class="settings">
+        <div class="title-setup">
+          <div class="track-grid" role="radiogroup" aria-label="Välj läge" id="tracks"></div>
+          <div class="settings title-settings">
             <div class="setting">
-              <span class="label">Språk</span>
-              <div class="segmented" role="radiogroup" aria-label="Språk" id="languages"></div>
+              <span class="label">Språk att öva</span>
+              <div class="segmented" role="radiogroup" aria-label="Språk att öva" id="languages"></div>
             </div>
-
-            <div class="setting" data-for="vocab flash quiz mix bento">
+            <div class="setting">
               <span class="label">Ordlista</span>
               <div class="segmented" role="radiogroup" aria-label="Ordlista" id="sources"></div>
             </div>
@@ -83,10 +65,32 @@
                 <span id="own-status" role="status"></span>
               </div>
             </div>
+          </div>
+          <p class="play-note" id="title-note" role="status"></p>
+        </div>
+        <button class="btn btn-primary title-play" id="enter-arcade"><span id="enter-label">Börja spela</span> <span aria-hidden="true">→</span></button>
+        <p class="title-foot" id="title-foot"></p>
+      </div>
+      <div class="title-bottom"><span>ORD FÖR ORD. NIVÅ FÖR NIVÅ.</span><span>Tryck Enter för att börja</span></div>
+    </section>
+    <!-- Home -->
+    <section class="screen" id="home" aria-labelledby="home-title">
+      <div class="home-inner">
+        <div class="home-head">
+          <button class="menu-back" id="title-back" type="button">← Startskärm</button>
+          <p class="eyebrow" id="home-eyebrow">Välj din utmaning</p>
+          <h1 id="home-title">Dags att <span>levla upp.</span></h1>
+          <p class="tagline" id="home-tagline"></p>
+          <div class="mode-grid" role="radiogroup" aria-label="Läge" id="modes"></div>
+          <p class="mode-blurb" id="mode-blurb"></p>
+        </div>
 
-            <div class="setting" data-for="vocab">
-              <span class="label">Svenska ordet</span>
-              <div class="segmented" role="radiogroup" aria-label="När det svenska ordet visas" id="reveals"></div>
+        <div class="home-side">
+          <div class="loadout-heading"><span class="eyebrow">Gör dig redo</span><h2 id="selected-mode">Stavning</h2><p id="loadout-summary"></p></div>
+          <div class="settings">
+            <div class="setting" data-for="spell">
+              <span class="label">Stava på</span>
+              <div class="segmented" role="radiogroup" aria-label="Språk för stavning" id="spell-langs"></div>
             </div>
 
             <div class="setting" data-for="spell vocab">
@@ -114,7 +118,7 @@
 
             <div class="toggles" data-for="flash mix">
               <p class="glosor-hint">Varje ordpar upprepas 10 gånger och visas snabbare för varje gång. Farten återställs för nästa ordpar.</p>
-              <button class="switch" type="button" role="switch" id="t-hint"><span><strong>Svenska som ledtråd</strong><small id="t-hint-note">Svenska visas litet ovanför ordet.</small></span><i></i></button>
+              <button class="switch" type="button" role="switch" id="t-hint"><span><strong>Svenska ordet ovanför</strong><small id="t-hint-note">Svenska står kvar ovanför medan översättningen blinkar.</small></span><i></i></button>
               <button class="switch" type="button" role="switch" id="t-speech"><span><strong>Läs upp orden</strong><small>Det främmande ordet läses upp.</small></span><i></i></button>
               <div class="setting setting-sub" id="speech-row">
                 <span class="label">Röst</span>
@@ -152,8 +156,6 @@
 
           <p class="play-note" id="play-note" role="status"></p>
           <button class="btn btn-primary" id="play">Spela</button>
-
-          <ul class="how" id="how"></ul>
         </div>
       </div>
     </section>

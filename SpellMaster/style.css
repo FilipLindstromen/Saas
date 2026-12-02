@@ -472,7 +472,7 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
   padding: 0 16px;
   cursor: pointer;
 }
-.flash-hint { font-size: calc(clamp(18px, 4.5vw, 30px) * var(--scale)); font-weight: 600; color: rgba(255, 255, 255, 0.6); text-align: center; min-height: 1.3em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+.flash-hint { font-size: calc(clamp(22px, 6vw, 40px) * var(--scale)); font-weight: 700; color: rgba(255, 255, 255, 0.85); text-align: center; min-height: 1.3em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 .flash-word {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -705,7 +705,7 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
 }
 /* Word Arcade — game shell */
 :root { color-scheme:dark; --bg:#101323; --surface:#20263d; --surface-2:#303952; --text:#f5f3ff; --text-2:#b8bfd6; --text-3:#909bb9; --accent:#b8f26d; --green:#a4ec79; --purple:#ba9aff; --shadow:0 8px 0 #0a0d19,0 20px 40px #080a1638; --font-round:'Trebuchet MS','Segoe UI',sans-serif; }
-body { background:radial-gradient(ellipse at 15% 0%,#39305e77,transparent 50%),radial-gradient(ellipse at 100% 80%,#23575b44,transparent 50%),#101323; }
+body { background:radial-gradient(ellipse at 15% 0%,#39305e77,transparent 50%),radial-gradient(ellipse at 100% 80%,#23575b44,transparent 50%),#101323; background-attachment:fixed; }
 .app { max-width:1200px; }
 button, a, input, select, textarea { touch-action:manipulation; }
 button:focus-visible, a:focus-visible, input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid #d0b7ff; outline-offset:5px; }
@@ -760,3 +760,28 @@ button:focus-visible, a:focus-visible, input:focus-visible,select:focus-visible,
 @media(max-width:760px) { #home .home-inner { grid-template-columns:1fr; gap:28px; }#home .home-head { position:static; }#home .home-side { padding:20px; }.mode { min-height:150px; padding:18px; }#results .results-inner { display:flex; }.title-bottom { font-size:10px; }.title-bottom span:last-child { display:none; }.title-content { padding-top:24px; } }
 @media(max-width:380px) { .mode { padding:15px; }.mode strong { font-size:20px; }.mode small { display:block; font-size:12px; }.mode-badge { right:10px; font-size:9px; } }
 @media(prefers-reduced-motion:reduce) { .mode:hover,.btn-primary:hover:not(:disabled) { transform:none; } }
+
+/* Start screen: track choice (Lär dig / Utmaning), language and word list */
+.title-content { padding-bottom:32px; }
+.title-copy { margin:24px 0 28px; }
+.title-setup { width:min(100%,560px); margin:0 auto 26px; text-align:left; }
+.track-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
+.track { --track-color:#ffda79; position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:18px; text-align:left; border:2px solid #38415d; border-radius:20px; background:linear-gradient(145deg,#29314c,#1c2339); box-shadow:0 5px 0 #090e1c; transition:transform .18s,border-color .18s; }
+.track[data-track=challenge] { --track-color:#b8f26d; }
+.track:hover { transform:translateY(-3px); border-color:var(--track-color); }
+.track.is-on { border-color:var(--track-color); background:linear-gradient(145deg,color-mix(in srgb,var(--track-color) 18%,#20263d),#20263d); box-shadow:0 5px 0 color-mix(in srgb,var(--track-color) 40%,#080d19); }
+.track.is-on::after { content:'VALT ✓'; position:absolute; right:14px; top:15px; color:var(--track-color); font-size:10px; font-weight:900; letter-spacing:.07em; }
+.track-icon { color:var(--track-color); }.track-icon svg { width:30px; height:30px; display:block; }
+.track strong { font:800 24px var(--font-round); }
+.track small { font-size:13px; line-height:1.4; color:#bcc5de; }
+.track-modes { margin-top:4px; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--track-color); }
+.title-settings { background:#181e32; border:1px solid #3a435d; border-radius:20px; box-shadow:0 6px 0 #0b1020; padding:4px 18px; margin:0; }
+.title-setup .play-note { margin:12px 0 0; text-align:center; }
+.mode-soon { opacity:.55; border-style:dashed; box-shadow:none; cursor:default; }
+.mode-soon:hover { transform:none; border-color:#38415d; }
+@media(max-width:520px) { .track-grid { grid-template-columns:1fr; } .title-settings { padding:4px 14px; } }
+@media(prefers-reduced-motion:reduce) { .track:hover { transform:none; } }
+
+/* Glosor card: the Swedish word sits above the foreign word, no flags or labels */
+.card.is-vocab .card-lang { display:none; }
+.card.is-vocab .translation { order:-1; }
