@@ -319,6 +319,7 @@
   }
   function startDaily() {
     if (dailyResult()) return;
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     const lang = UI.settings.vocabLang;
     beginRound({ mode: 'quiz', daily: true });
     window.SpellModes.quiz.start({ pairs: dailyPairs(lang), lang, settings: UI.settings, ordered: true, daily: true });
@@ -440,11 +441,35 @@
       ? `${counts.due} ord väntar på repetition – de kommer först i nästa runda.`
       : counts.total ? 'Inga ord att repetera just nu.' : 'Listan är tom.';
 
-    // Navigation
+    // Level and streak at the top of the "Idag" sheet
+    const info = R.levelInfo(state.xp);
+    const streakNow = R.currentStreak(state.streak, today());
+    const stats = $('today-stats');
+    stats.innerHTML = '';
+    for (const [value, label, sub] of [
+      [info.level, info.title, `${info.into}/${info.need} XP`],
+      [`🔥 ${streakNow}`, streakNow === 1 ? 'dag i rad' : 'dagar i rad', state.streak.freezes ? `❄ ${state.streak.freezes} frysning${state.streak.freezes > 1 ? 'ar' : ''}` : 'Spela idag!'],
+      [`🪙 ${fmt(state.coins)}`, 'mynt', `${masteredCount()} ord bemästrade`],
+    ]) {
+      const d = document.createElement('div');
+      d.className = 'today-stat';
+      d.innerHTML = '<strong></strong><span></span><small></small>';
+      d.querySelector('strong').textContent = value;
+      d.querySelector('span').textContent = label;
+      d.querySelector('small').textContent = sub;
+      stats.appendChild(d);
+    }
+
+    // Navigation; the badge counts what is left to do today.
+    const left = (d ? 0 : 1) + state.quests.list.filter((q) => !q.done).length;
+    $('nav-today-badge').hidden = left === 0;
+    $('nav-today-badge').textContent = left;
+    $('nav-today-count').textContent = left ? `${left} kvar` : 'Klart ✓';
+    $('nav-today').setAttribute('aria-label', left ? `Idag: ${left} saker kvar` : 'Idag: allt klart');
     const got = Object.keys(state.achievements).length;
     $('nav-trophies-count').textContent = `${got}/${R.ACHIEVEMENTS.length}`;
-    $('nav-album-count').textContent = `${masteredCount()} st`;
-    $('nav-shop-count').textContent = `🪙 ${fmt(state.coins)}`;
+    $('nav-album-count').textContent = `${masteredCount()} ord`;
+    $('nav-shop-count').textContent = `${fmt(state.coins)} 🪙`;
   }
 
   function button(text, cls, onClick) {
@@ -461,19 +486,33 @@
     const wrap = $('trophies-list');
     wrap.innerHTML = '';
     const got = Object.keys(state.achievements).length;
-    $('trophies-sub').textContent = `${got} av ${R.ACHIEVEMENTS.length} upplåsta · ${R.ACHIEVEMENT_COINS} 🪙 per trofé`;
-    for (const a of R.ACHIEVEMENTS) {
+    $('trophies-sub').textContent = `🏆 ${got}/${R.ACHIEVEMENTS.length}`;
+    // A compact icon grid; tapping a trophy shows its details below.
+    const tiles = R.ACHIEVEMENTS.map((a) => {
       const when = state.achievements[a.id];
-      const d = document.createElement('div');
-      d.className = 'trophy' + (when ? ' is-got' : '');
-      d.innerHTML = '<span class="trophy-icon" aria-hidden="true"></span><strong></strong><small></small><span class="trophy-date"></span>';
-      d.querySelector('.trophy-icon').textContent = when ? a.icon : '🔒';
-      d.querySelector('strong').textContent = a.name;
-      d.querySelector('small').textContent = a.desc;
-      d.querySelector('.trophy-date').textContent = when ? new Date(when).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : '';
+      const d = button('', 'trophy' + (when ? ' is-got' : ''), () => showTrophy(a, d));
+      d.setAttribute('role', 'listitem');
+      d.setAttribute('aria-label', `${a.name}${when ? '' : ' (låst)'}`);
+      d.textContent = when ? a.icon : '🔒';
       wrap.appendChild(d);
-    }
+      return [a, d];
+    });
+    const first = tiles.find(([a]) => state.achievements[a.id]) || tiles[0];
+    showTrophy(...first);
     UI.show('trophies');
+  }
+  function showTrophy(a, tile) {
+    document.querySelectorAll('#trophies-list .trophy').forEach((t) => t.classList.toggle('is-on', t === tile));
+    const when = state.achievements[a.id];
+    const box = $('trophy-detail');
+    box.className = 'trophy-detail' + (when ? ' is-got' : '');
+    box.innerHTML = '<span class="trophy-icon" aria-hidden="true"></span><div><strong></strong><small></small><span class="trophy-date"></span></div>';
+    box.querySelector('.trophy-icon').textContent = when ? a.icon : '🔒';
+    box.querySelector('strong').textContent = a.name;
+    box.querySelector('small').textContent = a.desc;
+    box.querySelector('.trophy-date').textContent = when
+      ? `Upplåst ${new Date(when).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}`
+      : `Lås upp för ${R.ACHIEVEMENT_COINS} 🪙`;
   }
 
   // ---------- Sticker album ----------
@@ -506,43 +545,71 @@
     tabs.innerHTML = '';
     for (const lang of Object.keys(VOCAB)) {
       const L = UI.LANGUAGES[lang];
-      const b = button(`${L.flag} ${L.swedishName}`, 'segment' + (lang === albumLang ? ' is-on' : ''), () => { albumLang = lang; renderAlbum(); });
+      const b = button(`${L.flag} ${L.swedishName}`, 'segment' + (lang === albumLang ? ' is-on' : ''), () => { albumLang = lang; albumPage = 0; renderAlbum(); });
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(lang === albumLang));
       tabs.appendChild(b);
     }
-    const wrap = $('album-pages');
-    wrap.innerHTML = '';
-    const pages = albumPages(albumLang);
-    let total = 0;
-    pages.forEach((page, i) => {
-      const done = page.words.filter(([w]) => R.stateOf(recOf(albumLang, w)) === 'mastered').length;
-      total += done;
-      const sec = document.createElement('section');
-      sec.className = 'album-page' + (done === page.words.length ? ' is-full' : '');
-      sec.innerHTML = '<header><strong></strong><span></span></header><div class="sticker-grid"></div>';
-      sec.querySelector('strong').textContent = `Sida ${i + 1}`;
-      sec.querySelector('span').textContent = state.albumClaimed.includes(page.id)
-        ? `Full! +${ALBUM_BONUS} 🪙 ✓` : `${done}/${page.words.length} · fyll sidan för ${ALBUM_BONUS} 🪙`;
-      const grid = sec.querySelector('.sticker-grid');
-      for (const [foreign, sv] of page.words) grid.appendChild(sticker(albumLang, foreign, sv));
-      wrap.appendChild(sec);
+    // One page at a time, flipped with the arrows, the dots or a swipe.
+    const mastered = (w) => R.stateOf(recOf(albumLang, w)) === 'mastered';
+    const pages = albumPages(albumLang).map((page, i) => {
+      const done = page.words.filter(([w]) => mastered(w)).length;
+      return {
+        title: `Sida ${i + 1}`, words: page.words, full: done === page.words.length, done,
+        status: state.albumClaimed.includes(page.id) ? `Full! +${ALBUM_BONUS} 🪙 ✓` : `${done}/${page.words.length} · full sida ger ${ALBUM_BONUS} 🪙`,
+      };
     });
-    // Words mastered from Glosor.eu or own lists get their own page.
+    const total = pages.reduce((n, p) => n + p.done, 0);
+    // Words mastered from Glosor.eu or own lists get their own pages.
     const builtin = new Set((VOCAB[albumLang] || []).map(([w]) => R.wordKey(albumLang, w)));
     const extra = Object.entries(state.words)
-      .filter(([k, r]) => k.startsWith(albumLang + '|') && !builtin.has(k) && R.stateOf(r) === 'mastered');
-    if (extra.length) {
-      const sec = document.createElement('section');
-      sec.className = 'album-page';
-      sec.innerHTML = '<header><strong>Egna ord</strong><span></span></header><div class="sticker-grid"></div>';
-      sec.querySelector('span').textContent = `${extra.length} st`;
-      for (const [k] of extra) sec.querySelector('.sticker-grid').appendChild(sticker(albumLang, k.slice(albumLang.length + 1), '★'));
-      wrap.appendChild(sec);
+      .filter(([k, r]) => k.startsWith(albumLang + '|') && !builtin.has(k) && R.stateOf(r) === 'mastered')
+      .map(([k]) => [k.slice(albumLang.length + 1), '★']);
+    for (let i = 0; i < extra.length; i += 12) {
+      pages.push({ title: 'Egna ord', words: extra.slice(i, i + 12), full: false, status: `${extra.length} st` });
     }
-    $('album-sub').textContent = `${total} av ${(VOCAB[albumLang] || []).length} klistermärken. Bemästra ett ord för att få dess klistermärke.`;
+    albumPage = Math.max(0, Math.min(albumPage, pages.length - 1));
+    const page = pages[albumPage];
+    const wrap = $('album-pages');
+    wrap.className = 'album-page' + (page?.full ? ' is-full' : '');
+    wrap.innerHTML = '<header><strong></strong><span></span></header><div class="sticker-grid"></div>';
+    if (page) {
+      wrap.querySelector('strong').textContent = page.title;
+      wrap.querySelector('span').textContent = page.status;
+      const grid = wrap.querySelector('.sticker-grid');
+      for (const [foreign, sv] of page.words) grid.appendChild(sticker(albumLang, foreign, sv));
+    }
+    const dots = $('album-dots');
+    dots.innerHTML = '';
+    pages.forEach((p, i) => {
+      const d = button('', 'album-dot' + (i === albumPage ? ' is-on' : '') + (p.full ? ' is-full' : ''), () => { albumPage = i; renderAlbum(); });
+      d.setAttribute('aria-label', `${p.title}${i === albumPage ? ' (visas)' : ''}`);
+      dots.appendChild(d);
+    });
+    $('album-prev').disabled = albumPage === 0;
+    $('album-next').disabled = albumPage >= pages.length - 1;
+    $('album-sub').textContent = `🏷 ${total}/${(VOCAB[albumLang] || []).length}`;
+    $('album-sub').title = 'Bemästra ett ord för att få dess klistermärke.';
     UI.show('album');
   }
+  let albumPage = 0;
+  const flipAlbum = (delta) => { albumPage += delta; renderAlbum(); };
+  $('album-prev').onclick = () => flipAlbum(-1);
+  $('album-next').onclick = () => flipAlbum(1);
+  // Swipe sideways on the page to flip it.
+  (() => {
+    let x0 = null;
+    $('album-pages').addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    $('album-pages').addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 50) {
+        const next = albumPage - Math.sign(dx);
+        if (next >= 0 && next < $('album-dots').children.length) flipAlbum(-Math.sign(dx));
+      }
+    });
+  })();
 
   // ---------- Shop ----------
   function buy(kind, item) {
@@ -558,10 +625,24 @@
     UI.banner('Köpt!', got.length ? `${got[0].icon} ${got[0].name} upplåst` : item.name);
     renderShop();
   }
+  let shopTab = 'theme';
+  const SHOP_NOTES = {
+    theme: 'Byt utseende på korten och bakgrunden.',
+    sound: 'Byt ljuden när du svarar rätt och fel.',
+    power: 'Du får en av varje gratis varje dag. Högst två per sort och runda.',
+  };
+  document.querySelectorAll('#shop-tabs [data-tab]').forEach((b) => { b.onclick = () => { shopTab = b.dataset.tab; renderShop(); }; });
   function renderShop() {
     $('shop-coins').textContent = `🪙 ${fmt(state.coins)}`;
+    $('shop-note').textContent = SHOP_NOTES[shopTab];
+    document.querySelectorAll('#shop-tabs [data-tab]').forEach((b) => {
+      const on = b.dataset.tab === shopTab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
     for (const kind of ['theme', 'sound', 'power']) {
       const wrap = $('shop-' + kind);
+      wrap.hidden = kind !== shopTab;
       wrap.innerHTML = '';
       for (const item of SHOP[kind]) {
         const owned = kind !== 'power' && state.owned[kind].includes(item.id);
@@ -591,7 +672,7 @@
 
   // ---------- Wiring ----------
   $('nav-trophies').onclick = renderTrophies;
-  $('nav-album').onclick = () => { albumLang = UI.settings.vocabLang; renderAlbum(); };
+  $('nav-album').onclick = () => { albumLang = UI.settings.vocabLang; albumPage = 0; renderAlbum(); };
   $('nav-shop').onclick = renderShop;
   document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => UI.goTitle(); });
   document.addEventListener('keydown', (e) => {

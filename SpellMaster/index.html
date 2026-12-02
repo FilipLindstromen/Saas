@@ -16,159 +16,59 @@
   <main class="app">
 
     <section class="screen is-active" id="title-screen" aria-labelledby="title-heading">
-      <div class="title-top"><span class="brand-mini">SM / WORD ARCADE</span><div class="player-chip" id="player-chip"></div></div>
+      <header class="title-top">
+        <span class="brand-mini">SM / WORD ARCADE</span>
+        <button class="player-chip" id="player-chip" type="button" aria-haspopup="dialog"></button>
+      </header>
       <div class="title-content">
-        <p class="eyebrow">Ditt nästa high score börjar här</p>
-        <div class="letter-emblem" aria-hidden="true"><span>S</span><span>M</span><i>★</i></div>
-        <h1 id="title-heading">SPELL<br><span>MASTER</span></h1>
-        <p class="title-copy">Små ord. Stora vinster.<br>Utmana din stavning, hitta flytet och slå ditt rekord.</p>
+        <div class="title-hero">
+          <div class="letter-emblem" aria-hidden="true"><span>S</span><span>M</span><i>★</i></div>
+          <h1 id="title-heading">SPELL<br><span>MASTER</span></h1>
+          <p class="title-copy">Små ord. Stora vinster.</p>
+        </div>
         <div class="title-setup">
           <div class="track-grid" role="radiogroup" aria-label="Välj läge" id="tracks"></div>
-          <div class="settings title-settings">
-            <div class="setting">
-              <span class="label">Språk att öva</span>
-              <div class="segmented" role="radiogroup" aria-label="Språk att öva" id="languages"></div>
-            </div>
-            <div class="setting">
-              <span class="label">Ordlista</span>
-              <div class="segmented" role="radiogroup" aria-label="Ordlista" id="sources"></div>
-            </div>
-
-            <div class="setting-panel" id="glosor-panel" hidden>
-              <div id="glosor-current"></div>
-              <form class="glosor-form" id="glosor-form">
-                <label class="label" for="glosor-url">Länk till övning</label>
-                <div class="glosor-row">
-                  <input id="glosor-url" type="url" inputmode="url" autocomplete="off" placeholder="https://glosor.eu/ovning/…" required />
-                  <button class="btn-small" id="glosor-fetch" type="submit">Hämta</button>
-                </div>
-                <p class="glosor-hint" id="glosor-hint"></p>
-                <p class="glosor-status" id="glosor-status" role="status"></p>
-              </form>
-              <div class="glosor-preview" id="glosor-preview" hidden>
-                <p class="glosor-title" id="glosor-title"></p>
-                <table><tbody id="glosor-rows"></tbody></table>
-                <label class="label" for="glosor-col" id="glosor-col-label"></label>
-                <select id="glosor-col">
-                  <option value="first">Första kolumnen</option>
-                  <option value="second">Andra kolumnen</option>
-                </select>
-                <button class="btn btn-primary" id="glosor-use" type="button"></button>
-              </div>
-            </div>
-
-            <div class="setting-panel" id="own-panel" hidden>
-              <label class="label" for="own-list">Egen ordlista</label>
-              <p class="glosor-hint" id="own-hint"></p>
-              <textarea id="own-list" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-              <div class="own-meta">
-                <button class="btn-link" id="own-example" type="button">Fyll i exempel</button>
-                <span id="own-status" role="status"></span>
-              </div>
-            </div>
-          </div>
-          <p class="play-note" id="title-note" role="status"></p>
+          <button class="setup-pill" id="setup-open" type="button" aria-haspopup="dialog">
+            <span class="setup-flag" id="setup-flag" aria-hidden="true"></span>
+            <span class="setup-text"><small>Språk och ordlista</small><strong id="setup-summary"></strong></span>
+            <span class="setup-edit">Ändra</span>
+          </button>
+          <button class="btn btn-primary title-play" id="enter-arcade"><span id="enter-label">Börja spela</span> <span aria-hidden="true">→</span></button>
         </div>
-        <button class="btn btn-primary title-play" id="enter-arcade"><span id="enter-label">Börja spela</span> <span aria-hidden="true">→</span></button>
-        <p class="title-foot" id="title-foot"></p>
-
-        <section class="hub" aria-label="Idag">
-          <div class="hub-grid">
-            <div class="hub-card hub-daily" id="hub-daily"></div>
-            <div class="hub-card" id="hub-quests"></div>
-            <div class="hub-card" id="hub-mastery"></div>
-          </div>
-          <nav class="hub-nav" aria-label="Samlingar">
-            <button type="button" id="nav-trophies"><span aria-hidden="true">🏆</span><strong>Troféer</strong><small id="nav-trophies-count"></small></button>
-            <button type="button" id="nav-album"><span aria-hidden="true">📒</span><strong>Album</strong><small id="nav-album-count"></small></button>
-            <button type="button" id="nav-shop"><span aria-hidden="true">🛍️</span><strong>Butik</strong><small id="nav-shop-count"></small></button>
-          </nav>
-        </section>
       </div>
-      <div class="title-bottom"><span>ORD FÖR ORD. NIVÅ FÖR NIVÅ.</span><span>Tryck Enter för att börja</span></div>
+      <nav class="title-dock" aria-label="Mer">
+        <button type="button" id="nav-today" aria-haspopup="dialog"><span class="dock-icon" aria-hidden="true">☀️</span><strong>Idag</strong><small id="nav-today-count"></small><i class="dock-badge" id="nav-today-badge" hidden></i></button>
+        <button type="button" id="nav-trophies"><span class="dock-icon" aria-hidden="true">🏆</span><strong>Troféer</strong><small id="nav-trophies-count"></small></button>
+        <button type="button" id="nav-album"><span class="dock-icon" aria-hidden="true">📒</span><strong>Album</strong><small id="nav-album-count"></small></button>
+        <button type="button" id="nav-shop"><span class="dock-icon" aria-hidden="true">🛍️</span><strong>Butik</strong><small id="nav-shop-count"></small></button>
+      </nav>
     </section>
     <!-- Home -->
     <section class="screen" id="home" aria-labelledby="home-title">
-      <div class="home-inner">
-        <div class="home-head">
-          <button class="menu-back" id="title-back" type="button">← Startskärm</button>
-          <p class="eyebrow" id="home-eyebrow">Välj din utmaning</p>
-          <h1 id="home-title">Dags att <span>levla upp.</span></h1>
-          <p class="tagline" id="home-tagline"></p>
-          <div class="mode-grid" role="radiogroup" aria-label="Läge" id="modes"></div>
+      <header class="home-top">
+        <button class="menu-back" id="title-back" type="button">← Start</button>
+        <span class="home-loadout" id="loadout-summary"></span>
+      </header>
+      <div class="home-head">
+        <p class="eyebrow" id="home-eyebrow">Välj din utmaning</p>
+        <h1 id="home-title">Dags att <span>levla upp.</span></h1>
+        <p class="tagline" id="home-tagline" hidden></p>
+      </div>
+      <div class="mode-grid" role="radiogroup" aria-label="Läge" id="modes"></div>
+      <div class="home-foot">
+        <div class="mode-info">
+          <div class="mode-info-head">
+            <h2 id="selected-mode">Stavning</h2>
+            <div class="home-stats">
+              <span id="best-box">🏆 <b id="best">0</b></span>
+              <span title="Ord i listan">📚 <b id="bank-size">0</b> <span class="visually-hidden" id="bank-label">Ord i banken</span></span>
+            </div>
+          </div>
           <p class="mode-blurb" id="mode-blurb"></p>
         </div>
-
-        <div class="home-side">
-          <div class="loadout-heading"><span class="eyebrow">Gör dig redo</span><h2 id="selected-mode">Stavning</h2><p id="loadout-summary"></p></div>
-          <div class="settings">
-            <div class="setting" data-for="spell">
-              <span class="label">Stava på</span>
-              <div class="segmented" role="radiogroup" aria-label="Språk för stavning" id="spell-langs"></div>
-            </div>
-
-            <div class="setting" data-for="spell vocab type">
-              <span class="label">Tid</span>
-              <div class="segmented" role="radiogroup" aria-label="Tid per ord" id="timers"></div>
-            </div>
-
-            <div class="setting" data-for="flash quiz mix bento">
-              <span class="label">Längd</span>
-              <div class="segmented segmented-tight" role="radiogroup" aria-label="Passets längd" id="sessions"></div>
-            </div>
-
-            <div class="setting" data-for="flash mix">
-              <label class="label" for="wpm">Fart</label>
-              <div class="range-wrap">
-                <input type="range" id="wpm" min="100" max="600" step="10" />
-                <span class="range-value" id="wpm-value"></span>
-              </div>
-            </div>
-
-            <div class="setting" data-for="flash mix bento">
-              <span class="label">Färger</span>
-              <div class="segmented segmented-tight" role="radiogroup" aria-label="Färger" id="colors"></div>
-            </div>
-
-            <div class="toggles" data-for="flash mix">
-              <p class="glosor-hint">Varje ordpar upprepas 10 gånger och visas snabbare för varje gång. Farten återställs för nästa ordpar.</p>
-              <button class="switch" type="button" role="switch" id="t-hint"><span><strong>Svenska ordet ovanför</strong><small id="t-hint-note">Svenska står kvar ovanför medan översättningen blinkar.</small></span><i></i></button>
-              <button class="switch" type="button" role="switch" id="t-speech"><span><strong>Läs upp orden</strong><small>Det främmande ordet läses upp.</small></span><i></i></button>
-              <div class="setting setting-sub" id="speech-row">
-                <span class="label">Röst</span>
-                <div class="segmented" role="radiogroup" aria-label="Röst" id="voices"></div>
-              </div>
-              <button class="switch" type="button" role="switch" id="t-photos"><span><strong>Bilder i bakgrunden</strong><small>Ett foto till varje ord, från Pexels.</small></span><i></i></button>
-              <details class="more">
-                <summary>Fler inställningar <span id="more-count"></span></summary>
-                <div class="setting">
-                  <span class="label">Ordning</span>
-                  <div class="segmented" role="radiogroup" aria-label="Språkordning" id="orders"></div>
-                </div>
-                <button class="switch" type="button" role="switch" id="t-pairFlash"><span><strong>Färgblixt</strong><small>Markerar när ett nytt ordpar börjar.</small></span><i></i></button>
-                <button class="switch" type="button" role="switch" id="t-recallGap"><span><strong>Paus för att minnas</strong><small>Kort paus efter varje språk.</small></span><i></i></button>
-                <button class="switch" type="button" role="switch" id="t-phraseChunks"><span><strong>Meningar i bitar</strong><small>Visar 2–3 ord åt gången.</small></span><i></i></button>
-              </details>
-            </div>
-
-            <div class="setting">
-              <span class="label">Textstorlek</span>
-              <div class="segmented segmented-sizes" role="radiogroup" aria-label="Textstorlek" id="sizes"></div>
-            </div>
-          </div>
-
-          <div class="best-card">
-            <div id="best-box">
-              <span class="label">Rekord</span>
-              <span class="best-value" id="best">0</span>
-            </div>
-            <div>
-              <span class="label" id="bank-label">Ord i banken</span>
-              <span class="best-value" id="bank-size">0</span>
-            </div>
-          </div>
-
-          <p class="play-note" id="play-note" role="status"></p>
+        <p class="play-note" id="play-note" role="status"></p>
+        <div class="home-actions">
+          <button class="btn settings-btn" id="settings-open" type="button" aria-haspopup="dialog" aria-label="Inställningar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
           <button class="btn btn-primary" id="play">Spela</button>
         </div>
       </div>
@@ -452,44 +352,87 @@
       </div>
     </section>
 
+    <!-- Flöde -->
+    <section class="screen" id="scroll" aria-label="Flöde">
+      <header class="hud">
+        <div class="hud-left">
+          <button class="icon-btn" id="scroll-quit" aria-label="Avsluta"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="feed-bar" aria-hidden="true"><i id="feed-fill"></i><span id="scroll-progress"></span></div>
+        <div class="hud-right" id="scroll-right"></div>
+      </header>
+      <div class="feed" id="feed" tabindex="0" aria-label="Ordflöde"></div>
+      <div class="feed-toast" id="feed-toast" role="status"></div>
+    </section>
+
+    <!-- Svep -->
+    <section class="screen" id="swipe" aria-label="Svep">
+      <header class="hud">
+        <div class="hud-left">
+          <button class="icon-btn" id="swipe-quit" aria-label="Avsluta"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="hud-score">
+          <span class="score" id="swipe-score">0</span>
+          <span class="mult" id="swipe-mult">×1</span>
+        </div>
+        <div class="lives" id="swipe-lives" aria-label="Liv"></div>
+      </header>
+      <div class="progress-meta">
+        <span id="swipe-progress"></span>
+        <span class="streak" id="swipe-streak"></span>
+      </div>
+      <div class="swipe-arena" id="swipe-arena">
+        <button class="swipe-side side-l" id="swipe-left" type="button"><span class="swipe-arrow" aria-hidden="true">←</span><strong id="swipe-left-word" lang="sv"></strong></button>
+        <div class="swipe-deck" id="swipe-deck"></div>
+        <button class="swipe-side side-r" id="swipe-right" type="button"><strong id="swipe-right-word" lang="sv"></strong><span class="swipe-arrow" aria-hidden="true">→</span></button>
+        <div class="pop" id="swipe-pop"></div>
+      </div>
+      <p class="swipe-answer" id="swipe-answer" role="status"></p>
+    </section>
+
     <!-- Troféer -->
     <section class="screen meta-screen" id="trophies" aria-labelledby="trophies-title">
-      <div class="meta-inner">
-        <button class="menu-back" type="button" data-back>← Startskärm</button>
-        <p class="eyebrow">Troférummet</p>
-        <h1 class="meta-title" id="trophies-title">Dina <span>troféer</span></h1>
-        <p class="meta-sub" id="trophies-sub"></p>
-        <div class="trophy-grid" id="trophies-list"></div>
-      </div>
+      <header class="meta-top">
+        <button class="menu-back" type="button" data-back>← Start</button>
+        <span class="meta-pill" id="trophies-sub"></span>
+      </header>
+      <h1 class="meta-title" id="trophies-title">Dina <span>troféer</span></h1>
+      <div class="trophy-grid" id="trophies-list" role="list"></div>
+      <div class="trophy-detail" id="trophy-detail" aria-live="polite"></div>
     </section>
 
     <!-- Album -->
     <section class="screen meta-screen" id="album" aria-labelledby="album-title">
-      <div class="meta-inner">
-        <button class="menu-back" type="button" data-back>← Startskärm</button>
-        <p class="eyebrow">Klistermärken</p>
-        <h1 class="meta-title" id="album-title">Ditt <span>album</span></h1>
-        <p class="meta-sub" id="album-sub"></p>
-        <div class="segmented" role="radiogroup" aria-label="Språk" id="album-tabs"></div>
-        <div id="album-pages"></div>
-      </div>
+      <header class="meta-top">
+        <button class="menu-back" type="button" data-back>← Start</button>
+        <span class="meta-pill" id="album-sub"></span>
+      </header>
+      <h1 class="meta-title" id="album-title">Ditt <span>album</span></h1>
+      <div class="segmented" role="radiogroup" aria-label="Språk" id="album-tabs"></div>
+      <div class="album-page" id="album-pages"></div>
+      <nav class="album-nav" aria-label="Sidor">
+        <button class="icon-btn" type="button" id="album-prev" aria-label="Föregående sida">‹</button>
+        <span class="album-dots" id="album-dots"></span>
+        <button class="icon-btn" type="button" id="album-next" aria-label="Nästa sida">›</button>
+      </nav>
     </section>
 
     <!-- Butik -->
     <section class="screen meta-screen" id="shop" aria-labelledby="shop-title">
-      <div class="meta-inner">
-        <button class="menu-back" type="button" data-back>← Startskärm</button>
-        <p class="eyebrow">Butiken</p>
-        <h1 class="meta-title" id="shop-title">Spendera dina <span>mynt</span></h1>
-        <p class="meta-sub">Du har <strong id="shop-coins"></strong>. Mynt tjänar du på rundor, uppdrag, troféer och fulla albumsidor.</p>
-        <h2 class="shop-head">Teman</h2>
-        <div class="shop-grid" id="shop-theme"></div>
-        <h2 class="shop-head">Ljud</h2>
-        <div class="shop-grid" id="shop-sound"></div>
-        <h2 class="shop-head">Power-ups</h2>
-        <p class="meta-sub">Du får en av varje gratis varje dag. Högst två av varje sort per runda.</p>
-        <div class="shop-grid" id="shop-power"></div>
+      <header class="meta-top">
+        <button class="menu-back" type="button" data-back>← Start</button>
+        <span class="meta-pill" id="shop-coins"></span>
+      </header>
+      <h1 class="meta-title" id="shop-title">Butiken</h1>
+      <div class="segmented" role="tablist" aria-label="Kategori" id="shop-tabs">
+        <button class="segment" type="button" role="tab" data-tab="theme">Teman</button>
+        <button class="segment" type="button" role="tab" data-tab="sound">Ljud</button>
+        <button class="segment" type="button" role="tab" data-tab="power">Power-ups</button>
       </div>
+      <p class="meta-sub" id="shop-note"></p>
+      <div class="shop-grid" id="shop-theme" role="tabpanel"></div>
+      <div class="shop-grid" id="shop-sound" role="tabpanel"></div>
+      <div class="shop-grid" id="shop-power" role="tabpanel"></div>
     </section>
 
     <!-- Photo loading -->
@@ -508,30 +451,171 @@
 
     <!-- Results -->
     <section class="screen" id="results" aria-labelledby="results-title">
-      <div class="results-inner">
-        <div class="results-head">
-          <p class="eyebrow" id="result-mode"></p>
-          <div class="victory-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M21 9h22v17c0 11-6 18-11 18s-11-7-11-18V9Zm0 5H10v8c0 9 5 13 14 13m19-21h11v8c0 9-5 13-14 13M32 44v10m-12 2h24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <h1 id="results-title">Snyggt spelat!</h1>
-          <p class="result-message" id="result-message"></p>
-          <p class="label" id="score-label">Din poäng</p>
-          <div class="final-score" id="final-score">0</div>
-          <div class="new-best" id="new-best" hidden>Nytt rekord</div>
-        </div>
-        <div class="results-body">
-          <div class="round-rewards" id="round-rewards" hidden></div>
-          <div class="stats" id="stats"></div>
-          <div class="review" id="review-wrap" hidden>
-            <p class="label">Öva på</p>
-            <ul id="review"></ul>
-          </div>
+      <div class="results-head">
+        <p class="eyebrow" id="result-mode"></p>
+        <div class="victory-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M21 9h22v17c0 11-6 18-11 18s-11-7-11-18V9Zm0 5H10v8c0 9 5 13 14 13m19-21h11v8c0 9-5 13-14 13M32 44v10m-12 2h24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h1 id="results-title">Snyggt spelat!</h1>
+        <p class="result-message" id="result-message"></p>
+        <p class="label" id="score-label">Din poäng</p>
+        <div class="final-score" id="final-score">0</div>
+        <div class="new-best" id="new-best" hidden>Nytt rekord</div>
+      </div>
+      <div class="results-body">
+        <div class="round-rewards" id="round-rewards" hidden></div>
+        <div class="stats" id="stats"></div>
+        <button class="review-btn" type="button" id="review-wrap" aria-haspopup="dialog" hidden><span aria-hidden="true">📝</span> <span id="review-count"></span> <span class="review-go" aria-hidden="true">›</span></button>
+        <div class="results-actions">
+          <button class="btn btn-plain" id="home-btn">Välj spelläge</button>
           <button class="btn btn-primary" id="share-daily" hidden>Dela resultatet</button>
           <button class="btn btn-primary" id="again">Spela igen</button>
-          <button class="btn btn-plain" id="home-btn">Välj spelläge</button>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Start screen sheets -->
+  <dialog class="sheet" id="sheet-setup" aria-labelledby="sheet-setup-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="sheet-setup-title">Språk och ordlista</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Stäng"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      </header>
+      <div class="settings title-settings">
+        <div class="setting">
+          <span class="label">Språk att öva</span>
+          <div class="segmented" role="radiogroup" aria-label="Språk att öva" id="languages"></div>
+        </div>
+        <div class="setting">
+          <span class="label">Ordlista</span>
+          <div class="segmented" role="radiogroup" aria-label="Ordlista" id="sources"></div>
+        </div>
+
+            <div class="setting-panel" id="glosor-panel" hidden>
+              <div id="glosor-current"></div>
+              <form class="glosor-form" id="glosor-form">
+                <label class="label" for="glosor-url">Länk till övning</label>
+                <div class="glosor-row">
+                  <input id="glosor-url" type="url" inputmode="url" autocomplete="off" placeholder="https://glosor.eu/ovning/…" required />
+                  <button class="btn-small" id="glosor-fetch" type="submit">Hämta</button>
+                </div>
+                <p class="glosor-hint" id="glosor-hint"></p>
+                <p class="glosor-status" id="glosor-status" role="status"></p>
+              </form>
+              <div class="glosor-preview" id="glosor-preview" hidden>
+                <p class="glosor-title" id="glosor-title"></p>
+                <table><tbody id="glosor-rows"></tbody></table>
+                <label class="label" for="glosor-col" id="glosor-col-label"></label>
+                <select id="glosor-col">
+                  <option value="first">Första kolumnen</option>
+                  <option value="second">Andra kolumnen</option>
+                </select>
+                <button class="btn btn-primary" id="glosor-use" type="button"></button>
+              </div>
+            </div>
+
+            <div class="setting-panel" id="own-panel" hidden>
+              <label class="label" for="own-list">Egen ordlista</label>
+              <p class="glosor-hint" id="own-hint"></p>
+              <textarea id="own-list" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+              <div class="own-meta">
+                <button class="btn-link" id="own-example" type="button">Fyll i exempel</button>
+                <span id="own-status" role="status"></span>
+              </div>
+            </div>
+      </div>
+      <p class="play-note" id="title-note" role="status"></p>
+      <div class="hub-card" id="hub-mastery"></div>
+      <button class="btn btn-primary" type="button" data-close>Klar</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="sheet-settings" aria-labelledby="sheet-settings-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="sheet-settings-title">Inställningar</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Stäng"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      </header>
+      <div class="settings" id="home-settings">
+        <div class="setting" data-for="spell">
+          <span class="label">Stava på</span>
+          <div class="segmented" role="radiogroup" aria-label="Språk för stavning" id="spell-langs"></div>
+        </div>
+
+        <div class="setting" data-for="spell vocab type">
+          <span class="label">Tid</span>
+          <div class="segmented" role="radiogroup" aria-label="Tid per ord" id="timers"></div>
+        </div>
+
+        <div class="setting" data-for="flash quiz mix bento">
+          <span class="label">Längd</span>
+          <div class="segmented segmented-tight" role="radiogroup" aria-label="Passets längd" id="sessions"></div>
+        </div>
+
+        <div class="setting" data-for="flash mix">
+          <label class="label" for="wpm">Fart</label>
+          <div class="range-wrap">
+            <input type="range" id="wpm" min="100" max="600" step="10" />
+            <span class="range-value" id="wpm-value"></span>
+          </div>
+        </div>
+
+        <div class="setting" data-for="flash mix bento">
+          <span class="label">Färger</span>
+          <div class="segmented segmented-tight" role="radiogroup" aria-label="Färger" id="colors"></div>
+        </div>
+
+        <div class="toggles" data-for="flash mix">
+          <p class="glosor-hint">Varje ordpar upprepas 10 gånger och visas snabbare för varje gång. Farten återställs för nästa ordpar.</p>
+          <button class="switch" type="button" role="switch" id="t-hint"><span><strong>Svenska ordet ovanför</strong><small id="t-hint-note">Svenska står kvar ovanför medan översättningen blinkar.</small></span><i></i></button>
+          <button class="switch" type="button" role="switch" id="t-speech"><span><strong>Läs upp orden</strong><small>Det främmande ordet läses upp.</small></span><i></i></button>
+          <div class="setting setting-sub" id="speech-row">
+            <span class="label">Röst</span>
+            <div class="segmented" role="radiogroup" aria-label="Röst" id="voices"></div>
+          </div>
+          <button class="switch" type="button" role="switch" id="t-photos"><span><strong>Bilder i bakgrunden</strong><small>Ett foto till varje ord, från Pexels.</small></span><i></i></button>
+          <details class="more">
+            <summary>Fler inställningar <span id="more-count"></span></summary>
+            <div class="setting">
+              <span class="label">Ordning</span>
+              <div class="segmented" role="radiogroup" aria-label="Språkordning" id="orders"></div>
+            </div>
+            <button class="switch" type="button" role="switch" id="t-pairFlash"><span><strong>Färgblixt</strong><small>Markerar när ett nytt ordpar börjar.</small></span><i></i></button>
+            <button class="switch" type="button" role="switch" id="t-recallGap"><span><strong>Paus för att minnas</strong><small>Kort paus efter varje språk.</small></span><i></i></button>
+            <button class="switch" type="button" role="switch" id="t-phraseChunks"><span><strong>Meningar i bitar</strong><small>Visar 2–3 ord åt gången.</small></span><i></i></button>
+          </details>
+        </div>
+
+        <div class="setting">
+          <span class="label">Textstorlek</span>
+          <div class="segmented segmented-sizes" role="radiogroup" aria-label="Textstorlek" id="sizes"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="button" data-close>Klar</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="sheet-review" aria-labelledby="sheet-review-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="sheet-review-title">Öva på</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Stäng"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      </header>
+      <ul class="review-list" id="review"></ul>
+      <button class="btn btn-primary" type="button" data-close>Klar</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="sheet-today" aria-labelledby="sheet-today-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="sheet-today-title">Idag</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Stäng"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      </header>
+      <div class="today-stats" id="today-stats"></div>
+      <div class="hub-card hub-daily" id="hub-daily"></div>
+      <div class="hub-card" id="hub-quests"></div>
+    </div>
+  </dialog>
 
   <div class="banner" id="banner"></div>
 
@@ -551,5 +635,7 @@
   <script src="learn.js"></script>
   <script src="typing.js"></script>
   <script src="duel.js"></script>
+  <script src="scroll.js"></script>
+  <script src="swipe.js"></script>
 </body>
 </html>

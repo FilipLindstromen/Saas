@@ -15,22 +15,24 @@
     listen: { name: 'Lyssna', icon: '🎧', desc: 'Hör ordet, välj rätt', track: 'learn' },
     build: { name: 'Bygg ordet', icon: '🧱', desc: 'Lägg bokstäverna i ordning', track: 'learn' },
     memory: { name: 'Memory', icon: '🃏', desc: 'Vänd och hitta paren', track: 'learn' },
+    scroll: { name: 'Flöde', icon: '📜', desc: 'Scrolla dig till nya ord', track: 'learn' },
     spell: { name: 'Stavning', icon: '✏️', desc: 'Välj rätt stavning', track: 'challenge' },
     vocab: { name: 'Glosor', icon: '📚', desc: 'Fyll i glosan', track: 'challenge' },
     type: { name: 'Skriv', icon: '⌨️', desc: 'Skriv hela ordet · ×2 poäng', track: 'challenge' },
     quiz: { name: 'Flerval', icon: '☑️', desc: 'Välj översättningen', track: 'challenge' },
     mix: { name: 'Mix', icon: '🔀', desc: 'Läs, sedan fråga', track: 'challenge' },
     bento: { name: 'Bento', icon: '🍱', desc: 'Matcha bildrutor', track: 'challenge' },
+    swipe: { name: 'Svep', icon: '👉', desc: 'Svep åt rätt översättning', track: 'challenge' },
     duel: { name: 'Duell', icon: '🤝', desc: 'Två spelare, en skärm', track: 'challenge' },
   };
   const TRACKS = {
     learn: {
-      name: 'Lär dig', desc: 'Lugn inlärning utan poäng. Läs och lyssna in orden i din egen takt.',
+      name: 'Lär dig', desc: 'Utan poäng, i din egen takt.',
       path: 'M2 5h7a3 3 0 013 3v13a2 2 0 00-2-2H2zM22 5h-7a3 3 0 00-3 3v13a2 2 0 012-2h8z',
       eyebrow: 'Välj hur du vill lära dig', title: ['Dags att ', 'lära dig.'], cta: 'Börja lära dig',
     },
     challenge: {
-      name: 'Utmaning', desc: 'Spel med poäng, liv och rekord. Testa vad du kan.',
+      name: 'Utmaning', desc: 'Poäng, liv och rekord.',
       path: 'M7 4h10v6a5 5 0 01-10 0zM7 6H3v2a4 4 0 004 4M17 6h4v2a4 4 0 01-4 4M12 15v4M8 21h8',
       eyebrow: 'Välj din utmaning', title: ['Dags att ', 'levla upp.'], cta: 'Anta utmaningen',
     },
@@ -47,12 +49,14 @@
     build: 'M3 15h8v6H3zM13 15h8v6h-8zM8 8h8v6H8zM10 3h4v4h-4z',
     memory: 'M4 5h9v14H4zM11 3h9v14',
     type: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',
+    scroll: 'M7 3h10v18H7zM12 7v6M9.5 10.5 12 13l2.5-2.5',
+    swipe: 'M8 6h8v12H8zM3 12h3M18 12h3M4.5 10.5 3 12l1.5 1.5M19.5 10.5 21 12l-1.5 1.5',
     duel: 'M8 11a3 3 0 100-6 3 3 0 000 6zM16 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0',
   };
-  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento', 'listen', 'build', 'memory', 'type', 'duel']; // use a word list
-  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2, listen: 2, memory: 2, duel: 2 };
+  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento', 'listen', 'build', 'memory', 'type', 'duel', 'scroll', 'swipe']; // use a word list
+  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2, listen: 2, memory: 2, duel: 2, scroll: 2, swipe: 2 };
   // These modes put missed and due words first (spaced repetition).
-  const ORDERED_MODES = ['quiz', 'listen', 'build', 'memory', 'type'];
+  const ORDERED_MODES = ['quiz', 'listen', 'build', 'memory', 'type', 'scroll', 'swipe'];
 
   const store = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -127,6 +131,7 @@
         : `spellmaster.best.vocab.${settings.vocabLang}.${settings.source}`) +
         (settings.timer === 'quick' ? '' : '.' + settings.timer);
     }
+    if (m === 'swipe') return `spellmaster.best.swipe.${settings.vocabLang}.${settings.source}`;
     if (m === 'type') return `spellmaster.best.type.${settings.vocabLang}.${settings.source}.${settings.timer}`;
     if (m === 'quiz' || m === 'bento') return `spellmaster.best.${m}.${settings.vocabLang}.${settings.source}.${settings.session || 'all'}`;
     return null; // Learn modes, Mix and Duell have no record
@@ -182,7 +187,9 @@
       b.querySelector('strong').textContent = t.name;
       b.querySelector('small').textContent = t.desc;
       const names = modesIn(id).map((m) => MODES[m].name);
-      b.querySelector('.track-modes').textContent = names.join(' · ');
+      b.querySelector('.track-modes').textContent = `${names.length} lägen`;
+      b.title = names.join(' · ');
+      b.setAttribute('aria-label', `${t.name}: ${t.desc} ${names.length} lägen: ${names.join(', ')}.`);
       b.onclick = pick(() => { settings.track = id; settings.mode = settings.modeByTrack[id]; });
       wrap.appendChild(b);
     }
@@ -192,20 +199,44 @@
     renderGlosorPanel();
     renderOwnPanel();
     $('enter-label').textContent = TRACKS[settings.track].cta;
-    const learnCount = modesIn('learn').length;
-    const challengeCount = modesIn('challenge').length;
-    $('title-foot').textContent = `${learnCount} inlärningslägen · ${challengeCount} utmaningar · Din egen takt`;
     updateTitleNote();
     window.SpellMeta?.renderHub();
   }
 
-  /** Warn on the start screen when the chosen word list is empty. */
+  /** The language/list button on the start screen, with a warning when the list is empty. */
   function updateTitleNote() {
     const count = vocabList().length;
-    $('title-note').textContent = count > 0 ? ''
+    const empty = count === 0;
+    $('title-note').textContent = !empty ? ''
       : settings.source === 'own' ? 'Skriv in några ordpar för att använda din egen lista.'
         : settings.source === 'glosor' ? 'Hämta en övning från Glosor.eu för att använda den.' : '';
+    const L = LANGUAGES[settings.vocabLang];
+    const list = { builtin: 'Inbyggd ordlista', glosor: importedList()?.title || 'Glosor.eu', own: 'Egen ordlista' }[settings.source];
+    $('setup-flag').textContent = L.flag;
+    $('setup-summary').textContent = empty
+      ? `${L.swedishName} · ${settings.source === 'own' ? 'Egen lista är tom' : 'Ingen övning hämtad'}`
+      : `${L.swedishName} · ${list} · ${count} ord`;
+    $('setup-open').classList.toggle('is-warn', empty);
+    $('setup-open').setAttribute('aria-label', `Språk och ordlista: ${$('setup-summary').textContent}. Ändra.`);
   }
+
+  // ---------- Sheets (dialogs) on the start screen ----------
+  function openSheet(id) {
+    const d = $(id);
+    if (d.open) return;
+    d.showModal();
+    if (id === 'sheet-today') window.SpellMeta?.renderHub();
+  }
+  document.querySelectorAll('dialog.sheet').forEach((d) => {
+    d.addEventListener('click', (e) => {
+      // A click on the backdrop lands on the dialog itself.
+      if (e.target === d || e.target.closest('[data-close]')) d.close();
+    });
+    d.addEventListener('close', () => { if (document.body.dataset.screen === 'title-screen') renderTitle(); });
+  });
+  $('setup-open').onclick = () => openSheet('sheet-setup');
+  $('nav-today').onclick = () => openSheet('sheet-today');
+  $('player-chip').onclick = () => openSheet('sheet-today');
 
   function renderModes() {
     const wrap = $('modes');
@@ -243,6 +274,8 @@
     build: () => `Det svenska ordet visas. Tryck på bokstäverna i rätt ordning och bygg ordet på ${langName()}.`,
     memory: () => 'Vänd två kort i taget och hitta paren: det svenska ordet och översättningen.',
     type: () => `Det svenska ordet visas. Skriv hela ordet på ${langName()} – svårast, så du får dubbla poäng.`,
+    scroll: () => 'Scrolla genom nya ord som i ett flöde. Stanna en sekund vid varje ord – flödet släpper dig vidare först när du svarat rätt.',
+    swipe: () => `Ett ord på ${langName()} visas. Svep kortet åt det håll där rätt svensk översättning står.`,
     duel: () => 'Två spelare turas om på samma skärm. Tio frågor var – flest poäng vinner.',
   };
   const langName = () => LANGUAGES[settings.vocabLang].swedishName.toLowerCase();
@@ -254,7 +287,7 @@
     const pairMode = isPairMode();
     const track = TRACKS[settings.track];
     renderModes();
-    document.querySelectorAll('#home [data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').includes(mode); });
+    document.querySelectorAll('#home-settings [data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').includes(mode); });
     $('home-eyebrow').textContent = track.eyebrow;
     $('home-title').innerHTML = '';
     $('home-title').append(track.title[0], Object.assign(document.createElement('span'), { textContent: track.title[1] }));
@@ -265,7 +298,8 @@
     const sourceName = { builtin: 'Inbyggd ordlista', glosor: importedList()?.title || 'Glosor.eu', own: 'Egen ordlista' }[settings.source];
     $('loadout-summary').textContent = pairMode
       ? `${LANGUAGES[settings.vocabLang].flag} ${LANGUAGES[settings.vocabLang].swedishName} · ${sourceName}`
-      : 'Ställ in din runda.';
+      : `${LANGUAGES[settings.spellLang].flag} Stavning på ${LANGUAGES[settings.spellLang].swedishName.toLowerCase()}`;
+    $('sheet-settings-title').textContent = `Inställningar · ${MODES[mode].name}`;
 
     segmented('spell-langs', Object.keys(LANGUAGES).map((c) => [c, `${LANGUAGES[c].flag} ${LANGUAGES[c].name}`]),
       settings.spellLang, pick((v) => { settings.spellLang = v; }));
@@ -935,6 +969,7 @@
       list.appendChild(li);
     }
     $('review-wrap').hidden = missed.length === 0;
+    $('review-count').textContent = `Öva på ${missed.length} missade ord`;
 
     show('results');
     countUp($('final-score'), score);
@@ -958,6 +993,8 @@
   $('enter-arcade').onclick = () => { renderHome(); $('home-title').setAttribute('tabindex', '-1'); $('home-title').focus(); };
   function goTitle() { stopPhotos(); show('title-screen'); renderTitle(); window.scrollTo(0, 0); $('enter-arcade').focus(); }
   $('title-back').onclick = goTitle;
+  $('settings-open').onclick = () => openSheet('sheet-settings');
+  $('review-wrap').onclick = () => openSheet('sheet-review');
   $('share-daily').onclick = () => window.SpellMeta.shareDaily();
   $('play').onclick = start;
   $('again').onclick = start;
@@ -968,7 +1005,7 @@
   $('speak').onclick = () => { if (s && s.current) speak(s.current.word); };
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, select, textarea')) return;
+    if (e.target.closest('input, select, textarea') || document.querySelector('dialog[open]')) return;
     const active = document.querySelector('.screen.is-active').id;
     if (active === 'title-screen' && e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('enter-arcade').click(); }
     else if (active === 'home' && e.key === 'Escape') $('title-back').click();
