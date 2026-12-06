@@ -16,6 +16,8 @@
     build: { name: 'Bygg ordet', icon: '🧱', desc: 'Lägg bokstäverna i ordning', track: 'learn' },
     memory: { name: 'Memory', icon: '🃏', desc: 'Vänd och hitta paren', track: 'learn' },
     scroll: { name: 'Flöde', icon: '📜', desc: 'Scrolla dig till nya ord', track: 'learn' },
+    story: { name: 'Story', icon: '📱', desc: 'Korta stories med omröstning', track: 'learn' },
+    voice: { name: 'Säg det', icon: '🎙️', desc: 'Säg ordet högt', track: 'learn' },
     spell: { name: 'Stavning', icon: '✏️', desc: 'Välj rätt stavning', track: 'challenge' },
     vocab: { name: 'Glosor', icon: '📚', desc: 'Fyll i glosan', track: 'challenge' },
     type: { name: 'Skriv', icon: '⌨️', desc: 'Skriv hela ordet · ×2 poäng', track: 'challenge' },
@@ -56,13 +58,15 @@
     memory: 'M4 5h9v14H4zM11 3h9v14',
     type: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',
     scroll: 'M7 3h10v18H7zM12 7v6M9.5 10.5 12 13l2.5-2.5',
+    story: 'M3 3h5M10 3h4M16 3h5M6 7h12v14H6zM10 12h4M10 16h4',
+    voice: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3M8 21h8',
     swipe: 'M8 6h8v12H8zM3 12h3M18 12h3M4.5 10.5 3 12l1.5 1.5M19.5 10.5 21 12l-1.5 1.5',
     duel: 'M8 11a3 3 0 100-6 3 3 0 000 6zM16 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0',
   };
-  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento', 'listen', 'build', 'memory', 'type', 'duel', 'scroll', 'swipe']; // use a word list
-  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2, listen: 2, memory: 2, duel: 2, scroll: 2, swipe: 2 };
+  const PAIR_MODES = ['vocab', 'flash', 'quiz', 'mix', 'bento', 'listen', 'build', 'memory', 'type', 'duel', 'scroll', 'swipe', 'story', 'voice']; // use a word list
+  const MIN_PAIRS = { quiz: 2, mix: 2, bento: 2, listen: 2, memory: 2, duel: 2, scroll: 2, swipe: 2, story: 2, voice: 1 };
   // These modes put missed and due words first (spaced repetition).
-  const ORDERED_MODES = ['quiz', 'listen', 'build', 'memory', 'type', 'scroll', 'swipe', 'mix'];
+  const ORDERED_MODES = ['quiz', 'listen', 'build', 'memory', 'type', 'scroll', 'swipe', 'mix', 'story', 'voice'];
 
   const store = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -194,7 +198,7 @@
       b.querySelector('path').setAttribute('d', t.path);
       b.querySelector('strong').textContent = t.name;
       b.querySelector('small').textContent = t.desc;
-      const names = t.special ? ['Snabbläs', 'Flöde', 'Svep', 'Flerval'] : modesIn(id).map((m) => MODES[m].name);
+      const names = t.special ? ['Snabbläs', 'Bitar', 'Story', 'Svep', 'Flerval', 'Ordna'] : modesIn(id).map((m) => MODES[m].name);
       b.querySelector('.track-modes').textContent = t.special ? names.join(' · ') : `${names.length} lägen`;
       b.title = names.join(' · ');
       b.setAttribute('aria-label', `${t.name}: ${t.desc} ${t.special ? '' : names.length + ' lägen: '}${names.join(', ')}.`);
@@ -288,6 +292,8 @@
     scroll: () => 'Scrolla genom nya ord som i ett flöde. Stanna en sekund vid varje ord – flödet släpper dig vidare först när du svarat rätt.',
     swipe: () => `Ett ord på ${langName()} visas. Svep kortet åt det håll där rätt svensk översättning står.`,
     duel: () => 'Två spelare turas om på samma skärm. Tio frågor var – flest poäng vinner.',
+    story: () => 'Nya ord som stories: tre ord i taget och sen en omröstning. Tryck för nästa, håll in för att pausa.',
+    voice: () => `Det svenska ordet visas. Säg ordet på ${langName()} högt – appen lyssnar och säger om det blev rätt.`,
   };
   const langName = () => LANGUAGES[settings.vocabLang].swedishName.toLowerCase();
 

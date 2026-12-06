@@ -1,7 +1,9 @@
 /*
  * Text study (Plugga text) through OpenAI:
  *   POST { action: 'transcribe', image: 'data:image/jpeg;base64,…' } → { text, language, title }
- *   POST { action: 'study', text, language }                         → { facts, statements, questions }
+ *   POST { action: 'study', text, language, avoid?, part? }          → { facts, statements, questions, sequences }
+ * A long text is sent one part at a time (texts.js studyParts); "avoid" lists what the
+ * student already has from that part, so a new batch brings new questions.
  * One photo per request keeps each body well under Vercel's 4.5 MB limit.
  *
  * Cost guards, since the endpoint spends the server's OpenAI key:
@@ -93,18 +95,27 @@ Return JSON: {"title": string, "language": "sv" | "en" | "es" | "other", "text":
 
 function studyPrompt(language) {
   const name = LANG_NAMES[language] || 'the same language as the text';
-  return `You make study material from a text a student needs to learn. Write everything in ${name}.
+  return `You make bite-sized study material for kids and teens from a text they need to learn. Write everything in ${name}.
 Return JSON with exactly these keys:
-{"facts": [{"title": string, "text": string, "question": string, "answer": string, "wrong": string}],
+{"facts": [{"title": string, "hook": string, "text": string, "question": string, "answer": string, "wrong": string}],
  "statements": [{"text": string, "true": boolean, "why": string}],
- "questions": [{"question": string, "answer": string, "wrong": [string, string, string]}]}
+ "questions": [{"question": string, "answer": string, "wrong": [string, string, string]}],
+ "sequences": [{"title": string, "steps": [string]}]}
 - facts: the most important things in the text, in the order they appear, as short fact blocks.
   6–12 of them (fewer for a short text). "title" max 6 words, "text" one or two sentences, max 35 words.
   "question" checks the fact; "answer" is right (max 8 words), "wrong" is a believable wrong answer of similar length.
+  "hook": a scroll-stopping headline for the fact, the way the first line of a viral post opens (max 10 words).
+  Pick the most surprising, concrete detail of the fact and lead with it: a bold number, a "wait, what?" contrast,
+  a question that itches, or a you-angle ("Du dricker vatten som dinosaurier drack"). At most one emoji, at the start, only if it fits.
+  Vary the style between facts; avoid generic openers like "Did you know" / "Visste du" more than once, and never "Fun fact".
+  It must be true to the text and must not give away the answer to "question". No fake drama, no lies.
 - statements: 10–20 short true/false statements about the text (max 20 words each), about half of them false.
   False ones must sound believable (a changed name, number, cause or order). "why" (max 20 words) gives the correct fact.
 - questions: 8–15 multiple-choice questions on the key content. "answer" is correct; the three "wrong" are believable,
   clearly wrong given the text, and similar in length and style to the answer. Max 12 words per option.
+- sequences: 0–3 ordering tasks, only where the text has a real order: a process, steps, a timeline or a cause-and-effect chain.
+  {"title": an instruction such as "Sätt stegen i rätt ordning", "steps": 3–6 short steps (max 10 words each) in the correct order}.
+  Use an empty array if the text has no such order.
 Base everything only on the text. No questions about page numbers, layout or the author unless the text is about them.`;
 }
 
@@ -144,7 +155,7 @@ const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().s
 /** Keep only well-formed items; the browser checks again in texts.js. */
 export function cleanStudy(raw) {
   const facts = (Array.isArray(raw?.facts) ? raw.facts : []).map((f) => ({
-    title: str(f?.title, 80), text: str(f?.text, 400), question: str(f?.question, 200), answer: str(f?.answer, 120), wrong: str(f?.wrong, 120),
+    title: str(f?.title, 80), hook: str(f?.hook, 90), text: str(f?.text, 400), question: str(f?.question, 200), answer: str(f?.answer, 120), wrong: str(f?.wrong, 120),
   })).filter((f) => f.title && f.text && f.question && f.answer && f.wrong && f.answer.toLowerCase() !== f.wrong.toLowerCase()).slice(0, 15);
   const statements = (Array.isArray(raw?.statements) ? raw.statements : []).map((s) => ({
     text: str(s?.text, 200), true: s?.true === true, why: str(s?.why, 200),
@@ -155,7 +166,12 @@ export function cleanStudy(raw) {
     const wrong = (Array.isArray(q?.wrong) ? q.wrong : []).map((w) => str(w, 120)).filter((w) => w && !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase()));
     return { question: str(q?.question, 240), answer, wrong: wrong.slice(0, 3) };
   }).filter((q) => q.question && q.answer && q.wrong.length === 3).slice(0, 20);
-  return { facts, statements, questions };
+  const sequences = (Array.isArray(raw?.sequences) ? raw.sequences : []).map((q) => {
+    const seen = new Set();
+    const steps = (Array.isArray(q?.steps) ? q.steps : []).map((x) => str(x, 120)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+    return { title: str(q?.title, 120), steps: steps.slice(0, 6) };
+  }).filter((q) => q.title && q.steps.length >= 3).slice(0, 4);
+  return { facts, statements, questions, sequences };
 }
 
 export default async function studyHandler(req, res) {
@@ -204,12 +220,17 @@ export default async function studyHandler(req, res) {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (text.length < 80) return error(400, 'Texten är för kort för att göra frågor av.');
       const language = LANGS.includes(body.language) ? body.language : null;
-      const out = await askOpenAI(key, [
-        { role: 'system', content: studyPrompt(language) },
-        { role: 'user', content: text.slice(0, MAX_TEXT) },
-      ], 6000);
+      const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((a) => str(a, 160)).filter(Boolean).slice(0, 80);
+      const part = str(body.part, 40);
+      const messages = [{ role: 'system', content: studyPrompt(language) }];
+      if (avoid.length) {
+        const list = avoid.map((a) => '- ' + a).join('\n');
+        messages.push({ role: 'system', content: `The student has already practised these. Make new items about other details and angles of the text; do not repeat or rephrase any of them:\n${list}` });
+      }
+      messages.push({ role: 'user', content: (part ? `(${part} of a longer text)\n\n` : '') + text.slice(0, MAX_TEXT) });
+      const out = await askOpenAI(key, messages, 7000);
       const study = cleanStudy(out);
-      if (!study.facts.length && !study.questions.length && !study.statements.length) return error(502, 'Kunde inte skapa frågor av texten. Försök igen.');
+      if (!study.facts.length && !study.questions.length && !study.statements.length && !study.sequences.length) return error(502, 'Kunde inte skapa frågor av texten. Försök igen.');
       return send(200, study);
     }
     return error(400, 'Okänd åtgärd.');

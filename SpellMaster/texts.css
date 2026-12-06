@@ -89,7 +89,10 @@
 
 /* Flöde with fact blocks */
 .feed-card.is-fact { gap: 14px; }
-.feed-fact-title { margin: 0; font: 900 calc(clamp(24px, 7vw, 36px) * var(--scale)) var(--font-round); line-height: 1.15; overflow-wrap: anywhere; }
+/* The hook is the headline (like the first line of a post); the plain title is a small label under it. */
+.feed-hook { margin: 0; max-width: 520px; font: 900 calc(clamp(26px, 7.5vw, 40px) * var(--scale)) / 1.12 var(--font-round); letter-spacing: -0.02em; overflow-wrap: anywhere; text-wrap: balance; color: #fff; }
+.feed-hook .hook-text, .story-hook .hook-text { background: linear-gradient(100deg, #fff 30%, #b8f26d); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.feed-fact-title { margin: 0; font: 800 calc(13px * var(--scale)) var(--font-round); letter-spacing: 0.08em; text-transform: uppercase; color: #7cc8ff; overflow-wrap: anywhere; }
 .feed-fact-text { margin: 0; max-width: 460px; font-size: calc(19px * var(--scale)); line-height: 1.5; color: #e2e7f5; }
 .feed-question { margin: 0; max-width: 460px; font: 800 calc(22px * var(--scale)) var(--font-round); line-height: 1.3; }
 .feed-card.is-fact.is-reading .feed-dwell i { transition-duration: var(--dwell, 1.2s); }

@@ -30,7 +30,7 @@
   let observer = null;
   let toastTimer = 0;
 
-  function start({ pairs, lang, facts, run }) {
+  function start({ pairs, lang, facts, run, onItem }) {
     stop();
     const words = [];
     const seen = new Set();
@@ -52,7 +52,7 @@
     }
     queue[queue.length - 1] = { type: 'done' };
     F = {
-      lang, pairs, words, queue, run, facts: Boolean(facts), rendered: 0, cards: [], active: 0, enteredAt: performance.now(),
+      lang, pairs, words, queue, run, onItem, facts: Boolean(facts), rendered: 0, cards: [], active: 0, enteredAt: performance.now(),
       learned: new Set(), firstTry: 0, retries: 0, answered: 0, missed: [], started: performance.now(), bouncing: false,
     };
     const feed = $('feed');
@@ -91,12 +91,17 @@
       el.classList.add('is-fact');
       el.innerHTML = `
         <span class="feed-tag"></span>
+        <h2 class="feed-hook" lang="${F.lang}"></h2>
         <h3 class="feed-fact-title" lang="${F.lang}"></h3>
         <p class="feed-fact-text" lang="${F.lang}"></p>
         <button class="feed-speak" type="button" aria-label="Lyssna">🔊</button>
         <div class="feed-next" aria-hidden="true"><span class="feed-dwell"><i></i></span><span class="feed-next-text">Läs faktan…</span></div>`;
-      el.querySelector('.feed-tag').textContent = item.again ? '↺ En gång till' : '✦ Faktablock';
-      el.querySelector('.feed-fact-title').textContent = pair.fact.title;
+      el.querySelector('.feed-tag').textContent = item.again ? '↺ En gång till' : '✦ Bit ' + (F.words.indexOf(pair) + 1) + ' av ' + F.words.length;
+      // The hook is the headline, like the first line of a post; the plain title sits under it.
+      const hook = el.querySelector('.feed-hook');
+      UI.setHook(hook, pair.fact.hook || pair.fact.title);
+      el.querySelector('.feed-fact-title').textContent = pair.fact.hook ? pair.fact.title : '';
+      el.querySelector('.feed-fact-title').hidden = !pair.fact.hook;
       el.querySelector('.feed-fact-text').textContent = pair.fact.text;
       el.querySelector('.feed-speak').onclick = () => UI.speak(pair.fact.text, F.lang);
       el.style.setProperty('--dwell', dwellFor(pair) + 'ms');
@@ -201,6 +206,7 @@
     const ok = sv === right;
     F.answered++;
     if (!item.retry && !item.pair.fact) Meta.answer({ lang: F.lang, word: item.pair.en, ok });
+    if (item.pair.fact) F.onItem?.(item.pair.fact, ok);
     const el = item.el;
     el.querySelectorAll('.feed-option').forEach((b) => {
       b.disabled = true;

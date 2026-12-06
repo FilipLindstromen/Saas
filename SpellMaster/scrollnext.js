@@ -174,6 +174,25 @@
     if (!e.repeat) advance();
   }, true);
 
+  /**
+   * Put a hook headline in an element. A leading emoji gets its own span so it keeps its
+   * colours (the gradient text style would turn it into a flat shape).
+   */
+  UI.setHook = (el, text) => {
+    el.textContent = '';
+    const m = String(text || '').match(/^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\u{FE0F}\u{200D}\p{Extended_Pictographic}\p{Regional_Indicator}]*)\s*/u);
+    if (m) {
+      const icon = document.createElement('span');
+      icon.className = 'hook-emoji';
+      icon.textContent = m[1] + ' ';
+      el.appendChild(icon);
+    }
+    const words = document.createElement('span');
+    words.className = 'hook-text';
+    words.textContent = m ? text.slice(m[0].length) : text;
+    el.appendChild(words);
+  };
+
   UI.scrollNext = arm;
   UI.scrollNext.cancel = cancel;
   UI.scrollNext.isWaiting = () => Boolean(live());

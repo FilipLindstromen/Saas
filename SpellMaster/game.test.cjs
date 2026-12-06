@@ -93,4 +93,16 @@ assert.notStrictEqual(after.target, round.target);
 assert.strictEqual(P.uniqueTranslations(P.toPairs([['house', 'hus'], ['House', 'villa']])).length, 1);
 assert.strictEqual(P.mutedBackground('#ffffff').length, 7);
 
+// Säg det
+assert.strictEqual(G.spokenForm('The Elephant!', 'en'), 'elephant');
+assert.strictEqual(G.spokenForm('¿La canción?', 'es'), 'cancion');
+assert.strictEqual(G.spokenMatch(['elephant'], 'elephant', 'en').result, 'right');
+assert.strictEqual(G.spokenMatch(['an elephant'], 'elephant', 'en').result, 'right');
+assert.strictEqual(G.spokenMatch(['it is an elephant'], 'elephant', 'en').result, 'right');
+assert.strictEqual(G.spokenMatch(['cancion'], 'canción', 'es').result, 'right');
+assert.strictEqual(G.spokenMatch(['elefant'], 'elephant', 'en').result, 'close');
+assert.strictEqual(G.spokenMatch(['banana', 'elephants'], 'elephant', 'en').result, 'right');
+assert.deepStrictEqual(G.spokenMatch(['dog'], 'elephant', 'en'), { result: 'wrong', heard: 'dog' });
+assert.strictEqual(G.spokenMatch([], 'elephant', 'en').result, 'wrong');
+
 console.log('SkrollSkola tests passed');

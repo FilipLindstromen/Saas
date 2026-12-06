@@ -55,7 +55,57 @@ const study = T.cleanStudy({
 assert.strictEqual(study.facts.length, 1);
 assert.deepStrictEqual(study.statements.map((x) => x.true), [true, false]);
 assert.deepStrictEqual(study.questions, [{ question: 'Vad handlade de med?', answer: 'Päls', wrong: ['Guld', 'Salt', 'Silke'] }]);
-assert.deepStrictEqual(T.cleanStudy(null), { facts: [], statements: [], questions: [] });
+assert.deepStrictEqual(T.cleanStudy(null), { facts: [], statements: [], questions: [], sequences: [] });
+assert.deepStrictEqual(T.cleanStudy({ sequences: [{ title: 'Ordna', steps: ['a', 'b', 'B', 'c'] }, { title: 'Kort', steps: ['a', 'b'] }] }).sequences, [{ title: 'Ordna', steps: ['a', 'b', 'c'] }]);
+assert.strictEqual(T.cleanStudy({ facts: [{ title: 'T', hook: 'Visste du? 🤯', text: 'x', question: 'q', answer: 'a', wrong: 'b' }] }).facts[0].hook, 'Visste du? 🤯');
+
+// ---------- Study pool ----------
+// Parts: about 1100 words each at paragraph breaks; a short tail joins the last part.
+const para = (n) => Array.from({ length: n }, (_, i) => 'ord' + i).join(' ') + '.';
+const NL2 = String.fromCharCode(10, 10);
+assert.strictEqual(T.studyParts([para(600), para(600), para(600)].join(NL2)).length, 3);
+assert.strictEqual(T.studyParts([para(500), para(500), para(500)].join(NL2)).length, 2);
+assert.strictEqual(T.studyParts(para(200)).length, 1);
+assert.strictEqual(T.studyParts([para(1000), para(100)].join(NL2)).length, 1);
+assert.ok(T.studyParts(Array.from({ length: 300 }, () => 'En mening med sex ord här.').join(' ')).length >= 1);
+
+// Old saves get ids; a batch adds only new items.
+const fact = (n) => ({ title: 'T' + n, hook: 'H', text: 'x', question: 'Fråga ' + n, answer: 'a', wrong: 'b' });
+const q = (n) => ({ question: 'Q' + n, answer: 'a', wrong: ['b', 'c', 'd'] });
+const pool = T.normalizeStudy({ facts: [fact(1), fact(2)], statements: [], questions: [q(1), q(2), q(3), q(4)] }, 'h');
+assert.deepStrictEqual(pool.facts.map((f) => f.id), ['f1', 'f2']);
+assert.strictEqual(pool.sequences.length, 0);
+pool.parts = 2;
+assert.strictEqual(T.mergeBatch(pool, { facts: [fact(2), fact(3)], questions: [q(1), q(5)] }, 1), 2);
+assert.deepStrictEqual(pool.questions.map((x) => x.part), [0, 0, 0, 0, 1]);
+
+// A round: not yet mastered first, mastered ones last (practised longest ago first).
+const qid = (n) => pool.questions.find((x) => x.question === 'Q' + n).id;
+T.record(pool, qid(1), true, 1); T.record(pool, qid(2), true, 2); T.record(pool, qid(3), false, 3);
+const round = T.pickItems(pool, 'questions', 4);
+assert.deepStrictEqual(round.map((x) => x.question), ['Q4', 'Q5', 'Q3', 'Q1']);
+assert.deepStrictEqual(T.pickItems(pool, 'facts', 2).map((f) => f.title), ['T1', 'T2']);
+
+// New batch when most of a kind is mastered: next part first, then the same parts again with "avoid".
+assert.strictEqual(T.wantsMore(pool, 'questions'), false);
+T.record(pool, qid(3), true); T.record(pool, qid(4), true);
+assert.strictEqual(T.wantsMore(pool, 'questions'), true);
+assert.deepStrictEqual(T.nextRequest(pool), { part: 1, avoid: ['Fråga 3', 'Q5'] });
+T.afterBatch(pool, 1, 6);
+assert.strictEqual(pool.nextPart, 2);
+assert.strictEqual(T.nextRequest(pool).part, 0);
+assert.ok(T.nextRequest(pool).avoid.includes('Q1'));
+T.afterBatch(pool, 0, 1); // almost nothing new: the text is used up
+assert.strictEqual(pool.exhausted, true);
+assert.strictEqual(T.wantsMore(pool, 'questions'), false);
+
+// Order tasks fall back on the facts in text order.
+const facts8 = T.normalizeStudy({ facts: [1, 2, 3, 4, 5, 6, 7, 8].map(fact) }, 'h');
+const tasks = T.orderTasks(facts8, 4);
+assert.strictEqual(tasks.length, 2);
+assert.deepStrictEqual(tasks[0].steps, ['T1', 'T2', 'T3', 'T4']);
+facts8.sequences = [{ id: 'o1', title: 'Ordna', steps: ['a', 'b', 'c'], part: 0 }];
+assert.deepStrictEqual(T.orderTasks(facts8, 4).map((t) => t.id), ['o1']);
 
 assert.notStrictEqual(T.textHash('a b'), T.textHash('a c'));
 assert.strictEqual(T.textHash('abc'), T.textHash('abc'));

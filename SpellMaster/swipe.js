@@ -23,10 +23,10 @@
   let raf = 0;
   let drag = null;
 
-  function start({ pairs, lang, count = 0, statements, run }) {
+  function start({ pairs, lang, count = 0, statements, run, onItem }) {
     w = {
-      pairs, lang, run, statements: Boolean(statements),
-      queue: statements ? P.shuffle(statements).slice(0, ROUND) : pairs.slice(0, count || ROUND), index: -1, turnMs: TURN_MS,
+      pairs, lang, run, onItem, statements: Boolean(statements),
+      queue: statements ? statements.slice(0, ROUND) : pairs.slice(0, count || ROUND), index: -1, turnMs: TURN_MS,
       score: 0, streak: 0, bestStreak: 0, lives: G.LIVES, correct: 0, answered: 0, missed: [], times: [],
       locked: true,
     };
@@ -164,6 +164,7 @@
     const ok = side === w.correctSide;
     const card = w.card;
     if (!w.statements) Meta.answer({ lang: w.lang, word: w.pair.en, ok, ms: w.elapsed });
+    else w.onItem?.(w.pair.st, ok);
 
     // Fly off in the swipe direction, keeping the momentum of the flick.
     if (side !== 0) {

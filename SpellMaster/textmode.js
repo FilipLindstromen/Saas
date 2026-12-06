@@ -42,7 +42,9 @@
   const savePrefs = () => store.set(PREFS_KEY, JSON.stringify(prefs));
 
   const langLabel = (code) => (LANGUAGES[code] ? `${LANGUAGES[code].flag} ${LANGUAGES[code].swedishName}` : '');
-  const studyReady = (t) => Boolean(t?.study && t.study.hash === T.textHash(t.text));
+  /** The text's study pool when it belongs to the text as it is now (old saves are brought up to date). */
+  const studyOf = (t) => (t?.study && t.study.hash === T.textHash(t.text) ? T.normalizeStudy(t.study) : null);
+  const studyReady = (t) => Boolean(studyOf(t));
 
   function segmented(wrapId, items, current, onPick) {
     const wrap = $(wrapId);
@@ -330,7 +332,8 @@
 
   // ---------- One text ----------
   let detailId = null;
-  const making = new Map(); // text id → { promise, error }
+  const making = new Map(); // text id → { promise, error }: the first batch
+  const moreJobs = new Map(); // text id → { promise, error }: a later batch
 
   function openDetail(id) {
     stopReading();
@@ -351,54 +354,105 @@
     $('detail-sub').textContent = `${langLabel(t.lang)} · ${T.wordCount(t.text)} ord`;
     const preview = t.text.replace(/\s+/g, ' ');
     $('detail-preview').textContent = preview.length > 180 ? preview.slice(0, 180) + '…' : preview;
-    const ready = studyReady(t);
+    const study = studyOf(t);
     const job = making.get(detailId);
-    const counts = ready ? { scroll: t.study.facts.length, swipe: t.study.statements.length, quiz: t.study.questions.length } : {};
+    const more = moreJobs.get(detailId);
+    // "3 av 12 klara": how much of each kind is mastered.
+    const done = (kind) => (study ? Math.round(T.coverage(study, kind) * study[kind].length) : 0);
+    const count = (kind) => (study ? study[kind].length : 0);
+    const orderCount = study ? (study.sequences.length || T.orderTasks(study, 99).length) : 0;
+    const progress = (kind, unit) => (count(kind) ? `${done(kind)} av ${count(kind)} ${unit} klara` : '');
     const smalls = {
       flash: t.pos > 0 && t.pos < sentences ? `Fortsätt från mening ${t.pos + 1} av ${sentences}` : `${sentences} meningar · välj var du börjar`,
-      scroll: ready ? `${counts.scroll} faktablock om det viktigaste` : 'Det viktigaste som korta faktablock',
-      swipe: ready ? `${counts.swipe} påståenden: sant eller falskt?` : 'Sant eller falskt?',
-      quiz: ready ? `${counts.quiz} frågor med fyra svar` : 'Fyra svar, ett är rätt',
+      scroll: study ? progress('facts', 'bitar') : 'Små bitar med en fråga var',
+      story: study ? `${count('facts')} bitar som stories` : 'Tryck dig fram, svara på en omröstning',
+      swipe: study ? progress('statements', 'påståenden') : 'Sant eller falskt?',
+      quiz: study ? progress('questions', 'frågor') : 'Fyra svar, ett är rätt',
+      order: study ? (study.sequences.length ? progress('sequences', 'ordningar') : `${orderCount} ordningar ur texten`) : 'Dra stegen i rätt ordning',
     };
+    const available = { flash: true, scroll: count('facts'), story: count('facts'), swipe: count('statements'), quiz: count('questions'), order: orderCount };
     document.querySelectorAll('#detail-acts .text-act').forEach((b) => {
       const act = b.dataset.act;
       b.querySelector('small').textContent = smalls[act];
-      b.disabled = act !== 'flash' && (!ready || !counts[act]);
+      b.disabled = act !== 'flash' && (!study || !available[act]);
     });
     const status = $('detail-status');
-    status.classList.toggle('is-error', Boolean(job?.error));
-    status.textContent = ready ? '' : job?.error ? job.error : 'Skapar faktablock och frågor ur texten… Det tar ungefär en halv minut. Börja gärna snabbläsa så länge.';
-    status.classList.toggle('is-busy', !ready && !job?.error);
-    $('detail-retry').hidden = !job?.error;
+    const error = job?.error || more?.error;
+    status.classList.toggle('is-error', Boolean(error));
+    let text = '';
+    if (!study) text = job?.error || 'Skapar bitar och frågor ur texten… Det tar ungefär en halv minut. Börja gärna snabbläsa så länge.';
+    else if (more?.promise) text = '✨ Du har klarat det mesta – nya frågor skapas…';
+    else if (more?.error) text = more.error;
+    else if (study.parts > 1) text = `Texten är lång, så frågorna kommer i omgångar: del ${Math.min(study.nextPart, study.parts)} av ${study.parts} har frågor. Nya kommer när du klarat det mesta.`;
+    else if (study.exhausted) text = 'Du har fått alla frågor texten räcker till – nu repeterar du dem du klarat längst sen.';
+    status.textContent = text;
+    status.classList.toggle('is-busy', (!study && !job?.error) || Boolean(more?.promise));
+    $('detail-retry').hidden = !error;
   }
 
+  /** The first batch: from the whole text, or from its first part when it is long. */
   function makeStudy(id) {
     if (making.get(id)?.promise) return;
     const t = get(id);
     if (!t) return;
     const hash = T.textHash(t.text);
+    const parts = T.studyParts(t.text);
     const job = { promise: null, error: null };
     making.set(id, job);
-    job.promise = callApi({ action: 'study', text: t.text, language: t.lang })
+    job.promise = callApi({ action: 'study', text: parts[0] || t.text, language: t.lang, part: parts.length > 1 ? `part 1 of ${parts.length}` : '' })
       .then((raw) => {
-        const study = T.cleanStudy(raw);
-        if (!study.facts.length && !study.statements.length && !study.questions.length) throw new Error('Kunde inte skapa frågor av texten. Försök igen.');
+        const batch = T.cleanStudy(raw);
+        const pool = T.normalizeStudy({ hash, parts: Math.max(1, parts.length), nextPart: 1, batches: 1 }, hash);
+        if (!T.mergeBatch(pool, batch, 0)) throw new Error('Kunde inte skapa frågor av texten. Försök igen.');
         const now = get(id);
-        if (now && T.textHash(now.text) === hash) patch(id, { study: { ...study, hash } });
+        if (now && T.textHash(now.text) === hash) patch(id, { study: pool });
         making.delete(id);
       })
       .catch((err) => {
         job.error = err.message || 'Kunde inte skapa frågor. Försök igen.';
         job.promise = null;
       })
-      .finally(() => {
-        if (detailId === id && document.body.dataset.screen === 'text-detail') renderDetail();
-        if (document.body.dataset.screen === 'texts') renderLibrary();
-      });
+      .finally(refreshScreens(id));
     renderDetail();
   }
 
-  $('detail-retry').onclick = () => { making.delete(detailId); makeStudy(detailId); };
+  const refreshScreens = (id) => () => {
+    if (detailId === id && document.body.dataset.screen === 'text-detail') renderDetail();
+    if (document.body.dataset.screen === 'texts') renderLibrary();
+  };
+
+  /** A new batch, made in the background when most of a kind is mastered. */
+  function makeMore(id) {
+    if (moreJobs.get(id)?.promise) return;
+    const t = get(id);
+    const pool = studyOf(t);
+    if (!pool || pool.exhausted) return;
+    const parts = T.studyParts(t.text);
+    const { part, avoid } = T.nextRequest(pool);
+    const job = { promise: null, error: null };
+    moreJobs.set(id, job);
+    job.promise = callApi({ action: 'study', text: parts[part] || t.text, language: t.lang, avoid, part: parts.length > 1 ? `part ${part + 1} of ${parts.length}` : '' })
+      .then((raw) => {
+        const now = get(id);
+        const fresh = studyOf(now);
+        if (!fresh || fresh.hash !== pool.hash) return;
+        const added = T.mergeBatch(fresh, T.cleanStudy(raw), part);
+        T.afterBatch(fresh, part, added);
+        patch(id, { study: fresh });
+        moreJobs.delete(id);
+        if (added && document.body.dataset.screen !== 'text-detail') UI.banner('✨ Nya frågor', `${added} nya om texten`);
+      })
+      .catch((err) => {
+        job.error = 'Kunde inte skapa nya frågor: ' + (err.message || 'försök igen.');
+        job.promise = null;
+      })
+      .finally(refreshScreens(id));
+    renderDetail();
+  }
+
+  $('detail-retry').onclick = () => {
+    if (!studyOf(get(detailId))) { making.delete(detailId); makeStudy(detailId); } else { moreJobs.delete(detailId); makeMore(detailId); }
+  };
   $('detail-back').onclick = open;
   $('detail-edit').onclick = () => openEdit(detailId);
   $('detail-delete').onclick = () => {
@@ -411,12 +465,17 @@
     b.onclick = () => startActivity(b.dataset.act, detailId);
   });
 
+  // How many items one round takes: a few bites, not the whole text.
+  const ROUND = { scroll: 9, story: 9, swipe: 12, quiz: 10, order: 4 };
+  const KIND = { scroll: 'facts', story: 'facts', swipe: 'statements', quiz: 'questions', order: 'sequences' };
+
   function startActivity(act, id) {
     const t = get(id);
     if (!t) return open();
     if (act === 'flash') return openStart(id);
-    if (!studyReady(t)) return openDetail(id);
-    const names = { scroll: 'Flöde', swipe: 'Svep', quiz: 'Flerval' };
+    const study = studyOf(t);
+    if (!study) return openDetail(id);
+    const names = { scroll: 'Bitar', story: 'Story', swipe: 'Svep', quiz: 'Flerval', order: 'Ordna' };
     const run = {
       modeName: `${names[act]} · ${t.title}`,
       noRecord: true,
@@ -424,10 +483,22 @@
       onHome: () => openDetail(id),
       onAgain: () => startActivity(act, id),
     };
-    const { study } = t;
-    if (act === 'scroll') window.SpellModes.scroll.start({ facts: study.facts, lang: t.lang, run });
-    if (act === 'swipe') window.SpellModes.swipe.start({ statements: study.statements, lang: t.lang, run });
-    if (act === 'quiz') window.SpellModes.quiz.start({ questions: study.questions, lang: t.lang, settings: UI.settings, run });
+    // Each answer is saved on the item, so the next round starts with what isn't mastered yet.
+    const onItem = (item, ok) => {
+      if (!item?.id) return;
+      const now = get(id);
+      const pool = studyOf(now);
+      if (!pool) return;
+      T.record(pool, item.id, ok);
+      patch(id, { study: pool });
+      if (T.wantsMore(pool, KIND[act]) || (act === 'order' && !pool.sequences.length && T.wantsMore(pool, 'facts'))) makeMore(id);
+    };
+    const pick = (kind) => T.pickItems(study, kind, ROUND[act], P.shuffle);
+    if (act === 'scroll') window.SpellModes.scroll.start({ facts: pick('facts'), lang: t.lang, run, onItem });
+    if (act === 'story') window.SpellModes.story.start({ facts: pick('facts'), lang: t.lang, run, onItem });
+    if (act === 'swipe') window.SpellModes.swipe.start({ statements: pick('statements'), lang: t.lang, run, onItem });
+    if (act === 'quiz') window.SpellModes.quiz.start({ questions: pick('questions'), lang: t.lang, settings: UI.settings, run, onItem });
+    if (act === 'order') window.SpellModes.order.start({ tasks: T.orderTasks(study, ROUND.order, P.shuffle), lang: t.lang, run, onItem });
   }
 
   // ---------- Pick where to start ----------
@@ -676,7 +747,7 @@
     stopReading();
     const t = get(id);
     if (!t) return open();
-    if (studyReady(t) && t.study.questions.length) startActivity('quiz', id); else openDetail(id);
+    if (studyOf(t)?.questions.length) startActivity('quiz', id); else openDetail(id);
   };
   $('tf-play').onclick = () => (r?.playing ? pause() : play());
   $('tf-center').onclick = () => (r?.playing ? pause() : play());

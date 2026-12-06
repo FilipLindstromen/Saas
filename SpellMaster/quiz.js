@@ -14,11 +14,11 @@
   let raf = 0;
   let power = null;
 
-  function start({ pairs, lang, settings, ordered = false, daily = false, count = 0, questions, run }) {
+  function start({ pairs, lang, settings, ordered = false, daily = false, count = 0, questions, run, onItem }) {
     const sessionMs = daily || questions ? (daily ? 60000 : null) : settings.session && !count ? settings.session * 60000 : null;
     if (questions) pairs = questions;
     q = {
-      pairs, lang, daily, run, questions: Boolean(questions), bonusMs: questions ? 2 * BONUS_MS : BONUS_MS,
+      pairs, lang, daily, run, onItem, questions: Boolean(questions), bonusMs: questions ? 2 * BONUS_MS : BONUS_MS,
       // Ordered: the caller already put missed/due words first (or fixed the daily order).
       queue: (ordered ? pairs.map((_, i) => i) : P.shuffle(pairs.map((_, i) => i))).slice(0, count || Infinity),
       pos: -1,
@@ -187,6 +187,7 @@
     const ok = index === q.target;
     q.log.push(ok);
     if (!q.questions) window.SpellMeta.answer({ lang: q.lang, word: pair.en, ok, ms: q.elapsed });
+    else q.onItem?.(q.item, ok);
     const shielded = !ok && q.shield;
     if (shielded) { q.shield = false; $('quiz-shield').hidden = true; }
     document.querySelectorAll('#quiz-options .choice').forEach((b) => {

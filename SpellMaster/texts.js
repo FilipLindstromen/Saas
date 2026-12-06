@@ -93,7 +93,7 @@
   /** Keep only well-formed study items (same rules as api/study.mjs). */
   function cleanStudy(raw) {
     const facts = (Array.isArray(raw?.facts) ? raw.facts : []).map((f) => ({
-      title: str(f?.title, 80), text: str(f?.text, 400), question: str(f?.question, 200), answer: str(f?.answer, 120), wrong: str(f?.wrong, 120),
+      title: str(f?.title, 80), hook: str(f?.hook, 90), text: str(f?.text, 400), question: str(f?.question, 200), answer: str(f?.answer, 120), wrong: str(f?.wrong, 120),
     })).filter((f) => f.title && f.text && f.question && f.answer && f.wrong && f.answer.toLowerCase() !== f.wrong.toLowerCase());
     const statements = (Array.isArray(raw?.statements) ? raw.statements : []).map((s) => ({
       text: str(s?.text, 200), true: s?.true === true, why: str(s?.why, 200),
@@ -105,7 +105,159 @@
         .filter((w) => w && !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase()));
       return { question: str(q?.question, 240), answer, wrong: wrong.slice(0, 3) };
     }).filter((q) => q.question && q.answer && q.wrong.length === 3);
-    return { facts, statements, questions };
+    const sequences = (Array.isArray(raw?.sequences) ? raw.sequences : []).map((q) => {
+      const seen = new Set();
+      const steps = (Array.isArray(q?.steps) ? q.steps : []).map((x) => str(x, 120))
+        .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+      return { title: str(q?.title, 120), steps: steps.slice(0, 6) };
+    }).filter((q) => q.title && q.steps.length >= 3);
+    return { facts, statements, questions, sequences };
+  }
+
+  // ---------- Study pool: batches of questions that don't repeat ----------
+  // A long text is studied part by part. Each batch of material from the server is
+  // added to one pool per kind, each item with an id. What the student got right is
+  // kept per item, so a round picks items not yet mastered first, and when most of a
+  // kind is mastered a new batch is made: from the next part of the text, or (once
+  // every part has had one) new questions about a part that avoid the old ones.
+  const KINDS = ['facts', 'statements', 'questions', 'sequences'];
+  const ID_PREFIX = { facts: 'f', statements: 's', questions: 'q', sequences: 'o' };
+  const PART_WORDS = 1100;
+  const MORE_AT = 0.75; // make a new batch when this share of a kind is mastered
+
+  /** Split a text into study parts of about PART_WORDS words at paragraph (or sentence) breaks. */
+  function studyParts(text, maxWords = PART_WORDS) {
+    const paras = String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    const pieces = [];
+    for (const p of paras) {
+      if (wordCount(p) <= maxWords) { pieces.push(p); continue; }
+      let cur = [];
+      for (const sentence of splitSentences(p)) {
+        if (cur.length && wordCount(cur.join(' ') + ' ' + sentence) > maxWords) { pieces.push(cur.join(' ')); cur = []; }
+        cur.push(sentence);
+      }
+      if (cur.length) pieces.push(cur.join(' '));
+    }
+    const parts = [];
+    let cur = '';
+    for (const piece of pieces) {
+      if (cur && wordCount(cur) + wordCount(piece) > maxWords) { parts.push(cur); cur = ''; }
+      cur = cur ? cur + '\n\n' + piece : piece;
+    }
+    if (cur) {
+      // A short tail joins the part before it.
+      if (parts.length && wordCount(cur) < maxWords * 0.3) parts[parts.length - 1] += '\n\n' + cur;
+      else parts.push(cur);
+    }
+    return parts;
+  }
+
+  /** The words that identify an item, to spot the same question twice. */
+  function itemKey(kind, item) {
+    const raw = kind === 'facts' ? item.question + ' ' + item.title
+      : kind === 'statements' ? item.text
+      : kind === 'questions' ? item.question
+      : (item.steps || []).join(' ');
+    return String(raw || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  /** A study pool, or an old save ({ facts, statements, questions }) brought up to date. */
+  function normalizeStudy(study, hash) {
+    if (!study) return null;
+    const out = {
+      hash: study.hash || hash, parts: study.parts || 1, nextPart: study.nextPart ?? 1, batches: study.batches || 1,
+      exhausted: Boolean(study.exhausted), progress: study.progress || {}, seq: study.seq || 0,
+    };
+    for (const kind of KINDS) {
+      out[kind] = (study[kind] || []).map((item) => (item.id ? item : { ...item, id: ID_PREFIX[kind] + ++out.seq, part: item.part ?? 0 }));
+    }
+    return out;
+  }
+
+  /** Add a batch to the pool. Returns how many new items it brought. */
+  function mergeBatch(study, batch, part = 0) {
+    let added = 0;
+    for (const kind of KINDS) {
+      const known = new Set(study[kind].map((item) => itemKey(kind, item)));
+      for (const item of batch[kind] || []) {
+        const key = itemKey(kind, item);
+        if (!key || known.has(key)) continue;
+        known.add(key);
+        study[kind].push({ ...item, id: ID_PREFIX[kind] + ++study.seq, part });
+        added++;
+      }
+    }
+    return added;
+  }
+
+  /** What to ask the server for next: { part (index), avoid (what was already asked about that part) }. */
+  function nextRequest(study) {
+    const part = study.nextPart < study.parts ? study.nextPart : study.batches % study.parts;
+    const avoid = [];
+    for (const kind of KINDS) {
+      for (const item of study[kind]) {
+        if (item.part !== part) continue;
+        avoid.push(kind === 'statements' ? item.text : kind === 'sequences' ? item.title : item.question);
+      }
+    }
+    return { part, avoid: avoid.slice(-80) };
+  }
+
+  /** After a batch arrives: step to the next part, and stop asking when the text has nothing new left. */
+  function afterBatch(study, part, added) {
+    study.batches++;
+    if (part >= study.nextPart) study.nextPart = part + 1;
+    if (study.nextPart >= study.parts && added < 4) study.exhausted = true;
+  }
+
+  const mastered = (study, id) => (study.progress[id]?.right || 0) > 0;
+
+  /** Share of a kind already answered right (0–1). */
+  function coverage(study, kind) {
+    const items = study[kind] || [];
+    return items.length ? items.filter((i) => mastered(study, i.id)).length / items.length : 0;
+  }
+
+  /** True when most items of a kind are mastered and the text may still give new ones. */
+  const wantsMore = (study, kind) => !study.exhausted && (study[kind] || []).length > 0 && coverage(study, kind) >= MORE_AT;
+
+  /**
+   * Items for one round: not yet mastered first (never seen before missed ones), in text
+   * order for facts and sequences; then, if the round isn't full, mastered ones that were
+   * practised longest ago.
+   */
+  function pickItems(study, kind, size, shuffle = (a) => a) {
+    const items = study[kind] || [];
+    const p = (id) => study.progress[id] || { seen: 0, right: 0, at: 0 };
+    const ordered = kind === 'facts' || kind === 'sequences';
+    let fresh = items.filter((i) => !mastered(study, i.id));
+    if (!ordered) fresh = shuffle(fresh);
+    fresh = fresh.slice().sort((a, b) => Number(p(a.id).seen > 0) - Number(p(b.id).seen > 0));
+    let picked = fresh.slice(0, size);
+    if (ordered) picked.sort((a, b) => items.indexOf(a) - items.indexOf(b));
+    if (picked.length < size) {
+      const old = items.filter((i) => mastered(study, i.id)).sort((a, b) => p(a.id).at - p(b.id).at);
+      picked = picked.concat(old.slice(0, size - picked.length));
+    }
+    return picked;
+  }
+
+  /** Remember one answer. */
+  function record(study, id, ok, now = Date.now()) {
+    const p = study.progress[id] || { seen: 0, right: 0, at: 0 };
+    study.progress[id] = { seen: p.seen + 1, right: p.right + (ok ? 1 : 0), at: now };
+  }
+
+  /** Order tasks: the server's, or (for a text without a process) facts in the order the text tells them. */
+  function orderTasks(study, size, shuffle = (a) => a) {
+    const own = pickItems(study, 'sequences', size, shuffle);
+    if (own.length) return own;
+    const facts = study.facts || [];
+    const out = [];
+    for (let i = 0; i + 3 < facts.length && out.length < size; i += 4) {
+      out.push({ id: 'fo' + facts[i].id, title: 'I vilken ordning kommer det i texten?', steps: facts.slice(i, i + 4).map((f) => f.title), fromFacts: true });
+    }
+    return out;
   }
 
   /** Short fingerprint of a text, to know when its study material is out of date. */
@@ -126,7 +278,10 @@
     return words.slice(0, 6).join(' ') + (words.length > 6 ? '…' : '');
   }
 
-  const api = { LANGS, splitSentences, chunkRanges, readingTokens, wordMs, guessLanguage, cleanStudy, textHash, wordCount, autoTitle };
+  const api = {
+    LANGS, splitSentences, chunkRanges, readingTokens, wordMs, guessLanguage, cleanStudy, textHash, wordCount, autoTitle,
+    KINDS, studyParts, normalizeStudy, mergeBatch, nextRequest, afterBatch, coverage, wantsMore, pickItems, record, orderTasks,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpellTexts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
