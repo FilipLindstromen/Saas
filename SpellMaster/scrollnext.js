@@ -193,6 +193,23 @@
     el.appendChild(words);
   };
 
+  /** A times-table picture: rows × cols dots, grouped by row. Hidden when there is none. */
+  UI.renderDots = (el, dots) => {
+    if (!el) return;
+    el.innerHTML = '';
+    el.hidden = !dots;
+    if (!dots) return;
+    el.style.setProperty('--cols', dots.cols);
+    el.classList.toggle('is-big', dots.rows * dots.cols > 40);
+    for (let r = 0; r < dots.rows; r++) {
+      const row = document.createElement('span');
+      row.className = 'fact-dots-row';
+      row.style.setProperty('--row', r);
+      for (let c = 0; c < dots.cols; c++) row.appendChild(document.createElement('i'));
+      el.appendChild(row);
+    }
+  };
+
   UI.scrollNext = arm;
   UI.scrollNext.cancel = cancel;
   UI.scrollNext.isWaiting = () => Boolean(live());

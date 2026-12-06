@@ -92,6 +92,7 @@
       el.innerHTML = `
         <span class="feed-tag"></span>
         <h2 class="feed-hook" lang="${F.lang}"></h2>
+        <div class="fact-dots" aria-hidden="true"></div>
         <h3 class="feed-fact-title" lang="${F.lang}"></h3>
         <p class="feed-fact-text" lang="${F.lang}"></p>
         <button class="feed-speak" type="button" aria-label="Lyssna">🔊</button>
@@ -100,8 +101,9 @@
       // The hook is the headline, like the first line of a post; the plain title sits under it.
       const hook = el.querySelector('.feed-hook');
       UI.setHook(hook, pair.fact.hook || pair.fact.title);
-      el.querySelector('.feed-fact-title').textContent = pair.fact.hook ? pair.fact.title : '';
-      el.querySelector('.feed-fact-title').hidden = !pair.fact.hook;
+      el.querySelector('.feed-fact-title').textContent = pair.fact.label || (pair.fact.hook ? pair.fact.title : '');
+      el.querySelector('.feed-fact-title').hidden = !pair.fact.hook && !pair.fact.label;
+      UI.renderDots(el.querySelector('.fact-dots'), pair.fact.dots);
       el.querySelector('.feed-fact-text').textContent = pair.fact.text;
       el.querySelector('.feed-speak').onclick = () => UI.speak(pair.fact.text, F.lang);
       el.style.setProperty('--dwell', dwellFor(pair) + 'ms');

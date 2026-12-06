@@ -6,7 +6,11 @@ Bite-sized learning for kids and teens, built on the interactions they already u
 
 **Scroll to the next question.** In Stavning, Glosor, Flerval, Lyssna, Bygg ordet, Skriv and Duell the answered card waits until you scroll it away, like a feed (`scrollnext.js`): drag up on a phone, scroll the wheel or trackpad, press ↓ / space / Enter, or tap the "↓ Scrolla vidare" pill. Nothing scrolls before you answer. Ordna and Säg det scroll too. Modes where scrolling doesn't fit keep their own flow: Story (tap through, like social stories), Svep (the swipe is the answer), Flash (hands-off speed reading), Bento and Memory (tile grids) and Flöde (already a scrolling feed). The last question of a round, or a game over, still goes straight to the results.
 
-All modes are picked on the home screen:
+**Start screen: what do you want to study?** Three cards: **Språk** (words), **Plugga text** and **Matte** (Gångertabellen). Each opens its own page; keys 1–3 work too.
+
+**Look.** Deep indigo backgrounds, violet as the main colour (buttons, highlights), coral for the logo, Utmaning and wrong answers, yellow for stars and Lär dig, green for right answers.
+
+**Språk** is one page in three steps: 1 the language, 2 your words (the built-in list, a public exercise from Glosor.eu, or your own list typed in, with the mastery ring for that list), 3 the learning style (Lär dig: no points, your own pace; Utmaning: points, lives and records) and then the mode. Play sits at the bottom of the page. The word modes:
 
 - **Stavning (spelling)** in Swedish, English or Spanish. A word is shown with its tricky part missing (`A···TID`) and you pick the right spelling (`L` / `LL`). Hand-made banks in `words.js`: 121 Swedish, 108 English, 85 Spanish words.
 - **Glosor (vocabulary)** for English or Spanish. A word in that language is shown with 1–3 letters missing. The Swedish translation shows either after you answer or the whole time as a hint ("Svenska ordet" setting).
@@ -17,7 +21,7 @@ All modes are picked on the home screen:
 - **Mix**. Three pairs in Flash, then a multiple-choice question about one of them.
 - **Bento**. Find the photo tile with the translation. 100–1,000 points per match (faster is more), −100 for a wrong tile.
 
-**Plugga text** (the third choice on the start screen) is for learning a longer text in Swedish, English or Spanish:
+**Plugga text** (the second choice on the start screen) is for learning a longer text in Swedish, English or Spanish:
 
 - Add a text by photographing book pages (📷 Ta foto / 🖼️ Välj bilder; each photo is read by OpenAI through `api/study.mjs`) or by pasting it.
 - **Webbsida**: paste a link (in the link field, or alone in the text box) and the page's readable text is fetched: `api/webpage.mjs` gets the HTML (public http/https addresses only: every host and redirect is checked against private, local and cloud-metadata addresses; same-site callers only; 3 MB, 12 s), `importers.js` keeps headings, paragraphs and lists and drops menus, footers and reference lists.
@@ -31,6 +35,15 @@ All modes are picked on the home screen:
   - **Flerval**: four-option questions. Reuses `quiz.js`.
   - **Ordna** (`order.js`): drag the steps of a process or timeline into order (or tap two to swap; Enter + ↑/↓ on a keyboard). Two tries. Texts without a process get "in which order does the text tell it?" tasks made from the bites.
 - **Batches that don't repeat** (`texts.js`, tested in `texts.test.cjs`): a long text is split into parts of about 1,100 words and the first batch comes from part 1. Every answer is saved on its item (`study.progress`), and a round takes items not yet answered right first (never seen before missed), then the ones practised longest ago. When 75 % of a kind is answered right, the next batch is made in the background: from the next part, and once every part has had one, from a part again with `avoid` (what the student already has from it) so the questions are new. When a batch brings almost nothing new the text is marked used up and rounds just repeat. Old saves are brought up to date on load.
+
+**Matte: Gångertabellen** (the third choice, `timesmode.js` + `times.js`). Pick tables 1–10 (several at once); a 10 × 10 map lights up each fact you know. A fact counts as known when it is right twice in a row, a miss starts it over, and 3 × 7 and 7 × 3 are one fact. Rounds take missed facts first, then new ones, then the ones practised longest ago. Four ways to practise:
+
+- **Flöde**: scroll through the facts like a feed; each card has the equation as its hook, a dot picture (rows × columns) and a tip (gånger 9 = gånger 10 minus en gång …), with a question every few cards.
+- **Svep**: "6 × 8 = 42?" swipe right for sant, left for falskt. False cards show a believable wrong answer (the neighbouring fact, swapped digits, one off).
+- **Story**: the facts as stories with a poll.
+- **Rutnät**: tap the answer among nine tiles, 60 seconds, 100–1,000 points by speed, −100 for a wrong tile, the answer is shown after two misses. Keys 1–9.
+
+Progress is saved in `localStorage` key `spellmaster.times`.
 
 Glosor, Flash, Flerval, Mix and Bento share one word list per language: the built-in list (`vocab.js`), an exercise imported from glosor.eu, or your own list ("Egen": one `svenska - english` pair per line). Flash, Flerval, Mix and Bento can run through the list once or for 1–5 minutes.
 
@@ -49,6 +62,7 @@ Keys: 1–4 answer (1–6 in Bento), Enter starts, Esc quits. In Flash/Mix: spac
 - `pairs.js` – word-pair logic from LinguaFlash: own-list parsing, Flash/Mix word streams, focus letter, colors, Bento rounds.
 - `media.js` + `api/speech.mjs`, `api/pexels.mjs`, `api/image-query.mjs` – read-aloud and photos.
 - `importers.js` (tested in `importers.test.cjs`) + `api/webpage.mjs` (tested in `api/webpage.test.mjs`) – text from web pages and files for Plugga text.
+- `times.js` (logic, tested in `times.test.cjs`) and `timesmode.js` (screens) – Matte: Gångertabellen.
 - `texts.js` (logic, tested in `texts.test.cjs`), `textmode.js` (screens), `texts.css` and `api/study.mjs` – Plugga text. The endpoint takes one photo per request (`transcribe`) or a text (`study`).
 - `story.js` – Story (word lists and text bites). `order.js` – Ordna. `voice.js` – Säg det; the matching of what was heard is `SpellGame.spokenMatch` in `game.js`.
 - `scrollnext.js` – the shared scroll-to-next gesture (`SpellUI.scrollNext(screenId, next)`); screens that use it carry `data-scroll-next`.

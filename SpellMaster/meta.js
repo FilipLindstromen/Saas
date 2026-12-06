@@ -200,7 +200,7 @@
     canvas.width = innerWidth * dpr;
     canvas.height = innerHeight * dpr;
     ctx.scale(dpr, dpr);
-    const colors = ['#b8f26d', '#c5a7ff', '#ffda79', '#77d9e7', '#f6a8de', '#ffa78b'];
+    const colors = ['#7f6bff', '#c5a7ff', '#ffda79', '#77d9e7', '#f6a8de', '#ffa78b'];
     const bits = Array.from({ length: amount }, () => ({
       x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.4, y: innerHeight * 0.35,
       vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * Math.PI,
@@ -425,7 +425,7 @@
       </div>
       <p class="mastery-due"></p>`;
     const ring = mastery.querySelector('.mastery-ring');
-    ring.style.background = `conic-gradient(#b8f26d 0 ${m}%, #77d9e7 0 ${l}%, #c5a7ff 0 ${s2}%, #2b3350 0)`;
+    ring.style.background = `conic-gradient(#7f6bff 0 ${m}%, #77d9e7 0 ${l}%, #c5a7ff 0 ${s2}%, #352b66 0)`;
     ring.querySelector('span').textContent = `${Math.round(m)}%`;
     ring.setAttribute('aria-label', `${counts.mastered} av ${counts.total} ord bemästrade`);
     const legend = mastery.querySelector('.mastery-legend');

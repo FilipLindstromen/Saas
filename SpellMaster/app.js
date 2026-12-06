@@ -38,11 +38,28 @@
       path: 'M7 4h10v6a5 5 0 01-10 0zM7 6H3v2a4 4 0 004 4M17 6h4v2a4 4 0 01-4 4M12 15v4M8 21h8',
       eyebrow: 'Välj din utmaning', title: ['Dags att ', 'levla upp.'], cta: 'Anta utmaningen',
     },
+  };
+  // The first choice on the start screen: what to study. Each opens its own page.
+  const SUBJECTS = {
+    lang: {
+      name: 'Språk', desc: 'Glosor och stavning. Dina egna ord eller en övning från Glosor.eu.',
+      path: 'M3 5h12M9 3v2M5 5c0 4 3 7 7 8M13 5c-1 4-4 7-9 9M13 21l4-9 4 9M14.5 18h5',
+      modes: ['Lär dig', 'Utmaning'],
+      open: () => openLanguage(),
+    },
     // Plugga text (textmode.js): its own screens, not a list of word modes.
     text: {
-      name: 'Plugga text', desc: 'Fota, klistra in, hämta en webbsida eller välj en fil. Snabbläs och testa dig.', special: true,
+      name: 'Plugga text', desc: 'Fota, klistra in, hämta en webbsida eller välj en fil. Snabbläs och testa dig.',
       path: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6',
-      cta: 'Öppna mina texter',
+      modes: ['Snabbläs', 'Bitar', 'Story', 'Svep', 'Flerval', 'Ordna'],
+      open: () => window.SpellTextMode.open(),
+    },
+    // Gångertabellen (timesmode.js): pick tables, four ways to practise.
+    math: {
+      name: 'Matte', desc: 'Gångertabellen i små bitar: scrolla, svep och tryck.',
+      path: 'M4 4l6 6M10 4l-6 6M14 7h6M17 4v6M4 17h6M14 15h6M14 19h6',
+      modes: ['Flöde', 'Svep', 'Story', 'Rutnät'],
+      open: () => window.SpellTimesMode.open(),
     },
   };
   const modesIn = (track) => Object.keys(MODES).filter((id) => MODES[id].track === track);
@@ -93,11 +110,11 @@
   };
   settings.track = TRACKS[saved.track] ? saved.track : MODES[settings.mode].track;
   // The last mode picked in each track, so switching track brings it back.
-  settings.modeByTrack = Object.fromEntries(Object.keys(TRACKS).filter((t) => !TRACKS[t].special).map((t) => {
+  settings.modeByTrack = Object.fromEntries(Object.keys(TRACKS).map((t) => {
     const m = saved.modeByTrack?.[t];
     return [t, MODES[m]?.track === t ? m : (MODES[settings.mode].track === t ? settings.mode : modesIn(t)[0])];
   }));
-  if (!TRACKS[settings.track].special) settings.mode = settings.modeByTrack[settings.track];
+  settings.mode = settings.modeByTrack[settings.track];
   settings.training.repeatPairs = true;
   settings.training.accelerate = true;
   // Seconds per word are multiplied by this; 0 means no timer (and no speed bonus).
@@ -182,57 +199,64 @@
   }
   const pick = (apply) => (v) => { apply(v); saveSettings(); refresh(); };
 
-  // ---------- Start screen: track, language, word list ----------
+  /** A big card button: icon, name, description and a small line of modes. */
+  function cardButton(cls, data, t, modes) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.dataset.track = data;
+    b.innerHTML = '<span class="track-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path/></svg></span><strong></strong><small></small><span class="track-modes"></span>';
+    b.querySelector('path').setAttribute('d', t.path);
+    b.querySelector('strong').textContent = t.name;
+    b.querySelector('small').textContent = t.desc;
+    b.querySelector('.track-modes').textContent = modes;
+    return b;
+  }
+
+  // ---------- Start screen: what do you want to study? ----------
   function renderTitle() {
+    const wrap = $('subjects');
+    wrap.innerHTML = '';
+    for (const [id, t] of Object.entries(SUBJECTS)) {
+      const b = cardButton('track subject', id, t, t.modes.join(' · '));
+      b.setAttribute('aria-label', `${t.name}: ${t.desc} ${t.modes.join(', ')}.`);
+      b.onclick = () => { store.set('spellmaster.subject', id); t.open(); };
+      wrap.appendChild(b);
+    }
+    window.SpellMeta?.renderHub();
+  }
+
+  /** The language page: language, words, then learning style and mode. */
+  function openLanguage() {
+    renderHome();
+    window.scrollTo(0, 0);
+    $('home-title').setAttribute('tabindex', '-1');
+    $('home-title').focus({ preventScroll: true });
+  }
+
+  /** A note under the word sources when the chosen list is empty. */
+  function updateTitleNote() {
+    const empty = vocabList().length === 0;
+    $('title-note').textContent = !empty ? ''
+      : settings.source === 'own' ? 'Skriv in några ordpar för att använda din egen lista.'
+        : settings.source === 'glosor' ? 'Hämta en övning från Glosor.eu för att använda den.' : '';
+  }
+
+  /** Step 3 on the language page: Lär dig or Utmaning. */
+  function renderStyles() {
     const wrap = $('tracks');
     wrap.innerHTML = '';
     for (const [id, t] of Object.entries(TRACKS)) {
       const on = id === settings.track;
-      const b = document.createElement('button');
-      b.type = 'button';
+      const names = modesIn(id).map((m) => MODES[m].name);
+      const b = cardButton('track' + (on ? ' is-on' : ''), id, t, `${names.length} lägen`);
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(on));
-      b.className = 'track' + (on ? ' is-on' : '');
-      b.dataset.track = id;
-      b.innerHTML = '<span class="track-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path/></svg></span><strong></strong><small></small><span class="track-modes"></span>';
-      b.querySelector('path').setAttribute('d', t.path);
-      b.querySelector('strong').textContent = t.name;
-      b.querySelector('small').textContent = t.desc;
-      const names = t.special ? ['Snabbläs', 'Bitar', 'Story', 'Svep', 'Flerval', 'Ordna'] : modesIn(id).map((m) => MODES[m].name);
-      b.querySelector('.track-modes').textContent = t.special ? names.join(' · ') : `${names.length} lägen`;
       b.title = names.join(' · ');
-      b.setAttribute('aria-label', `${t.name}: ${t.desc} ${t.special ? '' : names.length + ' lägen: '}${names.join(', ')}.`);
-      b.onclick = pick(() => { settings.track = id; if (!t.special) settings.mode = settings.modeByTrack[id]; });
+      b.setAttribute('aria-label', `${t.name}: ${t.desc} ${names.length} lägen: ${names.join(', ')}.`);
+      b.onclick = pick(() => { settings.track = id; settings.mode = settings.modeByTrack[id]; });
       wrap.appendChild(b);
     }
-    segmented('languages', VOCAB_LANGS.map((c) => [c, `${LANGUAGES[c].flag} ${LANGUAGES[c].swedishName}`]),
-      settings.vocabLang, pick((v) => { settings.vocabLang = v; settings.spellLang = v; preview = null; }));
-    segmented('sources', [['builtin', 'Inbyggd'], ['glosor', 'Glosor.eu'], ['own', 'Egen']], settings.source, pick((v) => { settings.source = v; }));
-    renderGlosorPanel();
-    renderOwnPanel();
-    $('enter-label').textContent = TRACKS[settings.track].cta;
-    updateTitleNote();
-    // The word-list pill means nothing for texts, which carry their own language.
-    $('setup-open').hidden = Boolean(TRACKS[settings.track].special);
-    if (TRACKS[settings.track].special) $('title-note').textContent = '';
-    window.SpellMeta?.renderHub();
-  }
-
-  /** The language/list button on the start screen, with a warning when the list is empty. */
-  function updateTitleNote() {
-    const count = vocabList().length;
-    const empty = count === 0;
-    $('title-note').textContent = !empty ? ''
-      : settings.source === 'own' ? 'Skriv in några ordpar för att använda din egen lista.'
-        : settings.source === 'glosor' ? 'Hämta en övning från Glosor.eu för att använda den.' : '';
-    const L = LANGUAGES[settings.vocabLang];
-    const list = { builtin: 'Inbyggd ordlista', glosor: importedList()?.title || 'Glosor.eu', own: 'Egen ordlista' }[settings.source];
-    $('setup-flag').textContent = L.flag;
-    $('setup-summary').textContent = empty
-      ? `${L.swedishName} · ${settings.source === 'own' ? 'Egen lista är tom' : 'Ingen övning hämtad'}`
-      : `${L.swedishName} · ${list} · ${count} ord`;
-    $('setup-open').classList.toggle('is-warn', empty);
-    $('setup-open').setAttribute('aria-label', `Språk och ordlista: ${$('setup-summary').textContent}. Ändra.`);
   }
 
   // ---------- Sheets (dialogs) on the start screen ----------
@@ -249,7 +273,6 @@
     });
     d.addEventListener('close', () => { if (document.body.dataset.screen === 'title-screen') renderTitle(); });
   });
-  $('setup-open').onclick = () => openSheet('sheet-setup');
   $('nav-today').onclick = () => openSheet('sheet-today');
   $('player-chip').onclick = () => openSheet('sheet-today');
 
@@ -299,20 +322,18 @@
 
   function renderHome() {
     stopPhotos();
-    if (TRACKS[settings.track].special) settings.track = MODES[settings.mode].track;
     if (MODES[settings.mode].track !== settings.track) settings.mode = settings.modeByTrack[settings.track];
     const mode = settings.mode;
     const pairMode = isPairMode();
-    const track = TRACKS[settings.track];
+    segmented('languages', VOCAB_LANGS.map((c) => [c, `${LANGUAGES[c].flag} ${LANGUAGES[c].swedishName}`]),
+      settings.vocabLang, pick((v) => { settings.vocabLang = v; settings.spellLang = v; preview = null; }));
+    segmented('sources', [['builtin', 'Inbyggd'], ['glosor', 'Glosor.eu'], ['own', 'Egen lista']], settings.source, pick((v) => { settings.source = v; }));
+    renderGlosorPanel();
+    renderOwnPanel();
+    updateTitleNote();
+    renderStyles();
     renderModes();
     document.querySelectorAll('#home-settings [data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').includes(mode); });
-    $('home-eyebrow').textContent = track.eyebrow;
-    $('home-title').innerHTML = '';
-    $('home-title').append(track.title[0], Object.assign(document.createElement('span'), { textContent: track.title[1] }));
-    const count = modesIn(settings.track).length;
-    $('home-tagline').textContent = settings.track === 'learn'
-      ? 'Bygg ordförrådet först – utmaningarna väntar sen.'
-      : `${count} sätt att bli en mästare på ord.`;
     const sourceName = { builtin: 'Inbyggd ordlista', glosor: importedList()?.title || 'Glosor.eu', own: 'Egen ordlista' }[settings.source];
     $('loadout-summary').textContent = pairMode
       ? `${LANGUAGES[settings.vocabLang].flag} ${LANGUAGES[settings.vocabLang].swedishName} · ${sourceName}`
@@ -353,6 +374,7 @@
     $('play').textContent = mode === 'flash' ? 'Starta' : 'Spela';
     updatePlayState();
     show('home');
+    window.SpellMeta?.renderHub();
   }
 
   /** Bank size and whether Play works; also called while typing an own list. */
@@ -362,7 +384,7 @@
     const need = MIN_PAIRS[settings.mode] || 1;
     $('play').disabled = count < need;
     $('play-note').textContent = count === 0
-      ? (settings.source === 'own' ? 'Skriv in några ordpar på startskärmen först.' : settings.source === 'glosor' ? 'Hämta en övning från Glosor.eu på startskärmen först.' : '')
+      ? (settings.source === 'own' ? 'Skriv in några ordpar under Dina ord först.' : settings.source === 'glosor' ? 'Hämta en övning från Glosor.eu under Dina ord först.' : '')
       : count < need ? `${MODES[settings.mode].name} behöver minst ${need} ordpar.` : '';
   }
 
@@ -440,12 +462,14 @@
     store.set(ownKey(settings.vocabLang), $('own-list').value);
     ownStatus();
     updateTitleNote();
+    updatePlayState();
   };
   $('own-example').onclick = () => {
     store.set(ownKey(settings.vocabLang), EXAMPLES[settings.vocabLang]);
     $('own-list').value = EXAMPLES[settings.vocabLang];
     ownStatus();
     updateTitleNote();
+    updatePlayState();
   };
 
   $('glosor-form').onsubmit = async (e) => {
@@ -1021,10 +1045,15 @@
   }
 
   // ---------- Wiring ----------
-  $('enter-arcade').onclick = () => {
-    if (TRACKS[settings.track].special) { window.SpellTextMode.open(); return; }
-    renderHome(); $('home-title').setAttribute('tabindex', '-1'); $('home-title').focus(); };
-  function goTitle() { stopPhotos(); show('title-screen'); renderTitle(); window.scrollTo(0, 0); $('enter-arcade').focus(); }
+  /** Back to the start screen, with the last subject focused. */
+  function goTitle() {
+    stopPhotos();
+    show('title-screen');
+    renderTitle();
+    window.scrollTo(0, 0);
+    const last = store.get('spellmaster.subject');
+    ($('subjects').querySelector(`[data-track="${last}"]`) || $('subjects').firstElementChild)?.focus();
+  }
   $('title-back').onclick = goTitle;
   $('settings-open').onclick = () => openSheet('sheet-settings');
   $('review-wrap').onclick = () => openSheet('sheet-review');
@@ -1039,7 +1068,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, select, textarea') || document.querySelector('dialog[open]')) return;
     const active = document.querySelector('.screen.is-active').id;
-    if (active === 'title-screen' && e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('enter-arcade').click(); }
+    if (active === 'title-screen' && /^[1-3]$/.test(e.key)) $('subjects').children[Number(e.key) - 1]?.click();
     else if (active === 'home' && e.key === 'Escape') $('title-back').click();
     else if (active === 'game' && s && !s.locked) {
       const n = Number(e.key);

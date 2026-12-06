@@ -76,12 +76,14 @@
       stage.innerHTML = `
         <span class="story-tag"></span>
         <h2 class="story-hook"></h2>
+        <div class="fact-dots" aria-hidden="true"></div>
         <p class="story-text"></p>
         <span class="story-title"></span>`;
       stage.querySelector('.story-tag').textContent = `✦ Bit ${S.story * PER_STORY + slide + 1}`;
       UI.setHook(stage.querySelector('.story-hook'), s.fact.hook || s.fact.title);
       stage.querySelector('.story-text').textContent = s.fact.text;
-      stage.querySelector('.story-title').textContent = s.fact.hook ? s.fact.title : '';
+      stage.querySelector('.story-title').textContent = s.fact.label || (s.fact.hook ? s.fact.title : '');
+      UI.renderDots(stage.querySelector('.fact-dots'), s.fact.dots);
       stage.querySelectorAll('h2, p').forEach((el) => { el.lang = S.lang; });
     } else {
       stage.innerHTML = `
