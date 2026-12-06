@@ -116,6 +116,8 @@ Return JSON with exactly these keys:
 - sequences: 0–3 ordering tasks, only where the text has a real order: a process, steps, a timeline or a cause-and-effect chain.
   {"title": an instruction such as "Sätt stegen i rätt ordning", "steps": 3–6 short steps (max 10 words each) in the correct order}.
   Use an empty array if the text has no such order.
+Spread facts, statements and questions evenly over the whole text: the beginning, the middle and the end, not just the first paragraphs.
+Ask about many different details; never ask the same thing twice in different words.
 Base everything only on the text. No questions about page numbers, layout or the author unless the text is about them.`;
 }
 

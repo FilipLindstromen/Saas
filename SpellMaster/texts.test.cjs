@@ -79,25 +79,51 @@ pool.parts = 2;
 assert.strictEqual(T.mergeBatch(pool, { facts: [fact(2), fact(3)], questions: [q(1), q(5)] }, 1), 2);
 assert.deepStrictEqual(pool.questions.map((x) => x.part), [0, 0, 0, 0, 1]);
 
-// A round: not yet mastered first, mastered ones last (practised longest ago first).
+// A round: never shown first, then missed, then mastered (shown longest ago first), every part in turn.
 const qid = (n) => pool.questions.find((x) => x.question === 'Q' + n).id;
 T.record(pool, qid(1), true, 1); T.record(pool, qid(2), true, 2); T.record(pool, qid(3), false, 3);
 const round = T.pickItems(pool, 'questions', 4);
 assert.deepStrictEqual(round.map((x) => x.question), ['Q4', 'Q5', 'Q3', 'Q1']);
-assert.deepStrictEqual(T.pickItems(pool, 'facts', 2).map((f) => f.title), ['T1', 'T2']);
+// Facts from both parts, in text order.
+assert.deepStrictEqual(T.pickItems(pool, 'facts', 2).map((f) => f.title), ['T1', 'T3']);
 
-// New batch when most of a kind is mastered: next part first, then the same parts again with "avoid".
-assert.strictEqual(T.wantsMore(pool, 'questions'), false);
-T.record(pool, qid(3), true); T.record(pool, qid(4), true);
+// New batches: right away while a part of the text has no questions yet…
 assert.strictEqual(T.wantsMore(pool, 'questions'), true);
 assert.deepStrictEqual(T.nextRequest(pool), { part: 1, avoid: ['Fråga 3', 'Q5'] });
 T.afterBatch(pool, 1, 6);
 assert.strictEqual(pool.nextPart, 2);
+// …then once most questions have been shown (here 3 of 5).
+assert.strictEqual(T.wantsMore(pool, 'questions'), true);
+const small = T.normalizeStudy({ questions: [1, 2, 3, 4, 5].map(q) }, 'h');
+T.record(small, small.questions[0].id, false); T.record(small, small.questions[1].id, true);
+assert.strictEqual(T.wantsMore(small, 'questions'), false);
+T.record(small, small.questions[2].id, false);
+assert.strictEqual(T.seenShare(small, 'questions'), 0.6);
+assert.strictEqual(T.wantsMore(small, 'questions'), true);
+// A small pool gives a shorter round, so two rounds in a row differ.
+assert.strictEqual(T.pickItems(small, 'questions', 10).length, 5);
+assert.strictEqual(T.pickItems(T.normalizeStudy({ questions: Array.from({ length: 12 }, (_, i) => q(i)) }, 'h'), 'questions', 12).length, 9);
+// When all parts have had a batch: the same parts again, avoiding what was asked.
 assert.strictEqual(T.nextRequest(pool).part, 0);
 assert.ok(T.nextRequest(pool).avoid.includes('Q1'));
 T.afterBatch(pool, 0, 1); // almost nothing new: the text is used up
 assert.strictEqual(pool.exhausted, true);
 assert.strictEqual(T.wantsMore(pool, 'questions'), false);
+
+// Rounds in a row don't repeat, and each round covers every part of the text.
+const st = (n) => ({ text: 'Påstående ' + n, true: n % 2 === 0, why: '' });
+const big = T.normalizeStudy({ statements: [] }, 'h');
+for (const part of [0, 1, 2]) T.mergeBatch(big, { statements: Array.from({ length: 10 }, (_, i) => st(part * 10 + i)) }, part);
+let clock = 10;
+const rounds = [];
+for (let r = 0; r < 3; r++) {
+  const items = T.pickItems(big, 'statements', 12, (list) => list.slice().reverse());
+  assert.strictEqual(items.length, 12);
+  assert.deepStrictEqual([0, 1, 2].map((part) => items.filter((i) => i.part === part).length), [4, 4, 4]);
+  for (const i of items) T.record(big, i.id, true, clock++);
+  rounds.push(new Set(items.map((i) => i.id)));
+}
+for (let r = 1; r < 3; r++) assert.ok([...rounds[r]].every((id) => !rounds[r - 1].has(id)), 'round ' + r + ' repeats the one before');
 
 // Order tasks fall back on the facts in text order.
 const facts8 = T.normalizeStudy({ facts: [1, 2, 3, 4, 5, 6, 7, 8].map(fact) }, 'h');

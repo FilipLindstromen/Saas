@@ -124,6 +124,7 @@
   const ID_PREFIX = { facts: 'f', statements: 's', questions: 'q', sequences: 'o' };
   const PART_WORDS = 1100;
   const MORE_AT = 0.75; // make a new batch when this share of a kind is mastered
+  const MORE_SEEN = 0.6; // … or when this share has been shown, so rounds keep getting new questions
 
   /** Split a text into study parts of about PART_WORDS words at paragraph (or sentence) breaks. */
   function studyParts(text, maxWords = PART_WORDS) {
@@ -211,6 +212,7 @@
   }
 
   const mastered = (study, id) => (study.progress[id]?.right || 0) > 0;
+  const seenItem = (study, id) => (study.progress[id]?.seen || 0) > 0;
 
   /** Share of a kind already answered right (0–1). */
   function coverage(study, kind) {
@@ -218,27 +220,46 @@
     return items.length ? items.filter((i) => mastered(study, i.id)).length / items.length : 0;
   }
 
-  /** True when most items of a kind are mastered and the text may still give new ones. */
-  const wantsMore = (study, kind) => !study.exhausted && (study[kind] || []).length > 0 && coverage(study, kind) >= MORE_AT;
+  /** Share of a kind already shown at least once (0–1). */
+  function seenShare(study, kind) {
+    const items = study[kind] || [];
+    return items.length ? items.filter((i) => seenItem(study, i.id)).length / items.length : 0;
+  }
 
   /**
-   * Items for one round: not yet mastered first (never seen before missed ones), in text
-   * order for facts and sequences; then, if the round isn't full, mastered ones that were
-   * practised longest ago.
+   * True when a new batch should be made in the background, so rounds keep getting new
+   * questions: while parts of the text have no questions yet, or once most questions of a
+   * kind have been shown (or mastered), as long as the text may still give new ones.
+   */
+  const wantsMore = (study, kind) => !study.exhausted && (study[kind] || []).length > 0
+    && (study.nextPart < study.parts || seenShare(study, kind) >= MORE_SEEN || coverage(study, kind) >= MORE_AT);
+
+  /**
+   * Items for one round, so each round is different and covers the whole text:
+   * never-shown items first, then not-yet-mastered ones, then mastered ones; within each,
+   * the ones shown longest ago first. The round takes items from every part of the text in
+   * turn. A small pool gives a shorter round, so two rounds in a row are not the same.
+   * Facts and sequences are put back in text order.
    */
   function pickItems(study, kind, size, shuffle = (a) => a) {
     const items = study[kind] || [];
     const p = (id) => study.progress[id] || { seen: 0, right: 0, at: 0 };
-    const ordered = kind === 'facts' || kind === 'sequences';
-    let fresh = items.filter((i) => !mastered(study, i.id));
-    if (!ordered) fresh = shuffle(fresh);
-    fresh = fresh.slice().sort((a, b) => Number(p(a.id).seen > 0) - Number(p(b.id).seen > 0));
-    let picked = fresh.slice(0, size);
-    if (ordered) picked.sort((a, b) => items.indexOf(a) - items.indexOf(b));
-    if (picked.length < size) {
-      const old = items.filter((i) => mastered(study, i.id)).sort((a, b) => p(a.id).at - p(b.id).at);
-      picked = picked.concat(old.slice(0, size - picked.length));
+    const rank = (i) => (!seenItem(study, i.id) ? 0 : mastered(study, i.id) ? 2 : 1);
+    const sorted = shuffle(items.slice()).sort((a, b) => rank(a) - rank(b) || p(a.id).at - p(b.id).at);
+    const cap = items.length >= size * 1.5 ? size : Math.min(size, Math.max(Math.min(5, items.length), Math.ceil(items.length * 0.7)));
+    // One from each part in turn, best first within the part.
+    const byPart = new Map();
+    for (const item of sorted) {
+      const k = item.part ?? 0;
+      if (!byPart.has(k)) byPart.set(k, []);
+      byPart.get(k).push(item);
     }
+    const groups = [...byPart.values()];
+    const picked = [];
+    while (picked.length < cap && groups.some((g) => g.length)) {
+      for (const g of groups) if (g.length && picked.length < cap) picked.push(g.shift());
+    }
+    if (kind === 'facts' || kind === 'sequences') picked.sort((a, b) => (a.part ?? 0) - (b.part ?? 0) || items.indexOf(a) - items.indexOf(b));
     return picked;
   }
 
@@ -280,7 +301,7 @@
 
   const api = {
     LANGS, splitSentences, chunkRanges, readingTokens, wordMs, guessLanguage, cleanStudy, textHash, wordCount, autoTitle,
-    KINDS, studyParts, normalizeStudy, mergeBatch, nextRequest, afterBatch, coverage, wantsMore, pickItems, record, orderTasks,
+    KINDS, studyParts, normalizeStudy, mergeBatch, nextRequest, afterBatch, coverage, seenShare, wantsMore, pickItems, record, orderTasks,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpellTexts = api;

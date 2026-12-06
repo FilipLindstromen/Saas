@@ -407,6 +407,8 @@
         const now = get(id);
         if (now && T.textHash(now.text) === hash) patch(id, { study: pool });
         making.delete(id);
+        // A long text: start on questions for the next part right away, so rounds cover all of it.
+        if (pool.parts > 1) setTimeout(() => makeMore(id), 0);
       })
       .catch((err) => {
         job.error = err.message || 'Kunde inte skapa frågor. Försök igen.';
@@ -421,7 +423,7 @@
     if (document.body.dataset.screen === 'texts') renderLibrary();
   };
 
-  /** A new batch, made in the background when most of a kind is mastered. */
+  /** A new batch, made in the background: the next part of the text, or new questions once most have been shown. */
   function makeMore(id) {
     if (moreJobs.get(id)?.promise) return;
     const t = get(id);
@@ -493,6 +495,8 @@
       patch(id, { study: pool });
       if (T.wantsMore(pool, KIND[act]) || (act === 'order' && !pool.sequences.length && T.wantsMore(pool, 'facts'))) makeMore(id);
     };
+    // Ask for new questions in the background if this kind is running low.
+    if (T.wantsMore(study, KIND[act]) || (act === 'order' && !study.sequences.length && T.wantsMore(study, 'facts'))) makeMore(id);
     const pick = (kind) => T.pickItems(study, kind, ROUND[act], P.shuffle);
     if (act === 'scroll') window.SpellModes.scroll.start({ facts: pick('facts'), lang: t.lang, run, onItem });
     if (act === 'story') window.SpellModes.story.start({ facts: pick('facts'), lang: t.lang, run, onItem });
