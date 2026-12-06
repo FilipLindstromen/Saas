@@ -1,4 +1,4 @@
-/* Pure game rules for Spell Master, kept separate from the UI so they can be tested. */
+/* Pure game rules for SkrollSkola, kept separate from the UI so they can be tested. */
 (function (root) {
   const LIVES = 3;
   const WORDS_PER_LEVEL = 8;

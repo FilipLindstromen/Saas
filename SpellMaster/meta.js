@@ -336,7 +336,7 @@
     const L = UI.LANGUAGES[d.lang];
     const grid = d.log.slice(0, 20).map((ok) => (ok ? '🟩' : '🟥')).join('');
     const date = new Date().toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' });
-    return `Spell Master · Dagens utmaning ${date} ${L ? L.flag : ''}\n${grid}\n${d.correct} rätt · ${fmt(d.score)} poäng`;
+    return `SkrollSkola · Dagens utmaning ${date} ${L ? L.flag : ''}\n${grid}\n${d.correct} rätt · ${fmt(d.score)} poäng`;
   }
   async function shareDaily() {
     const text = shareText();

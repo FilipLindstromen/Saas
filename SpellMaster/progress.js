@@ -1,5 +1,5 @@
 /*
- * Pure progression rules for Spell Master: XP and player levels, word mastery
+ * Pure progression rules for SkrollSkola: XP and player levels, word mastery
  * (a small Leitner system that also drives spaced repetition), the daily streak,
  * daily quests and achievements. No DOM, so it can be tested in Node.
  */

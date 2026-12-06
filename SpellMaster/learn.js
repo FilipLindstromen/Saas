@@ -138,7 +138,8 @@
     }
     $('listen-right').textContent = `${L.correct} rätt`;
     const run = L;
-    setTimeout(() => { if (L === run) nextListen(); }, ok ? 1100 : 2400);
+    if (L.pos + 1 >= L.items.length) setTimeout(() => { if (L === run) nextListen(); }, ok ? 1100 : 2400);
+    else UI.scrollNext('listen', () => { if (L === run) nextListen(); });
   }
 
   function finishListen() {
@@ -321,7 +322,8 @@
     UI.speak(B.pair.en, B.lang);
     $('build-right').textContent = `${B.correct} rätt`;
     const run = B;
-    setTimeout(() => { if (B === run) nextBuild(); }, byPlayer ? 1200 : 2200);
+    if (B.pos + 1 >= B.items.length) setTimeout(() => { if (B === run) nextBuild(); }, byPlayer ? 1200 : 2200);
+    else UI.scrollNext('build', () => { if (B === run) nextBuild(); });
   }
 
   function finishBuild() {

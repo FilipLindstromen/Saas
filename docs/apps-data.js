@@ -78,7 +78,7 @@ window.SAAS_APPS_CATALOG = [
     title: 'Learning & Games',
     description: 'Practice through play',
     apps: [
-      { name: 'Spell Master', href: 'https://spellmaster-three.vercel.app/', icon: 'spell-master.svg' },
+      { name: 'SkrollSkola', href: 'https://spellmaster-three.vercel.app/', icon: 'spell-master.svg' },
     ],
   },
   {

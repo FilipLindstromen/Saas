@@ -97,7 +97,7 @@
       throw new Error('Bildsökningen fungerar inte just nu. Du kan fortsätta utan bilder.');
     }
     if (!(response.headers.get('content-type') || '').includes('application/json')) {
-      throw new Error('Bilder kräver Spell Master-servern. Du kan fortsätta utan bilder.');
+      throw new Error('Bilder kräver SkrollSkola-servern. Du kan fortsätta utan bilder.');
     }
     const photo = cleanPhoto((await response.json()).photo);
     cache[key] = { time: Date.now(), photo };

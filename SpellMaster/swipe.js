@@ -3,6 +3,7 @@
  * Swipe the card towards the right translation. The card follows the finger,
  * tilts, and the side it leans towards lights up; let go past the line (or
  * flick it) and it flies off. Arrow keys and the two buttons work too.
+ * Plugga text passes `statements`: swipe right for true, left for false.
  */
 (function () {
   const UI = window.SpellUI;
@@ -22,9 +23,10 @@
   let raf = 0;
   let drag = null;
 
-  function start({ pairs, lang }) {
+  function start({ pairs, lang, count = 0, statements, run }) {
     w = {
-      pairs, lang, queue: pairs.slice(0, ROUND), index: -1,
+      pairs, lang, run, statements: Boolean(statements),
+      queue: statements ? P.shuffle(statements).slice(0, ROUND) : pairs.slice(0, count || ROUND), index: -1, turnMs: TURN_MS,
       score: 0, streak: 0, bestStreak: 0, lives: G.LIVES, correct: 0, answered: 0, missed: [], times: [],
       locked: true,
     };
@@ -37,12 +39,22 @@
   function next() {
     w.index++;
     if (w.index >= w.queue.length || w.lives <= 0) return finish();
-    const pair = w.queue[w.index];
-    const wrong = P.shuffle(w.pairs.filter((p) => lower(p.sv) !== lower(pair.sv)))[0];
-    const rightOnLeft = Math.random() < 0.5;
-    w.pair = pair;
-    w.sides = rightOnLeft ? [pair.sv, wrong.sv] : [wrong.sv, pair.sv];
-    w.correctSide = rightOnLeft ? -1 : 1;
+    if (w.statements) {
+      // A statement: false on the left, true on the right. Longer ones get more time to read.
+      const st = w.queue[w.index];
+      w.pair = { en: st.text, sv: st.true ? 'Sant' : 'Falskt', st };
+      w.sides = ['Falskt', 'Sant'];
+      w.correctSide = st.true ? 1 : -1;
+      w.turnMs = Math.max(7000, Math.min(16000, 4000 + st.text.length * 80));
+    } else {
+      const pair = w.queue[w.index];
+      const wrong = P.shuffle(w.pairs.filter((p) => lower(p.sv) !== lower(pair.sv)))[0];
+      const rightOnLeft = Math.random() < 0.5;
+      w.pair = pair;
+      w.sides = rightOnLeft ? [pair.sv, wrong.sv] : [wrong.sv, pair.sv];
+      w.correctSide = rightOnLeft ? -1 : 1;
+    }
+    const pair = w.pair;
     $('swipe-left-word').textContent = w.sides[0];
     $('swipe-right-word').textContent = w.sides[1];
     for (const id of ['swipe-left', 'swipe-right']) $(id).classList.remove('is-right', 'is-wrong');
@@ -57,8 +69,12 @@
     card.querySelector('.swipe-word').textContent = pair.en;
     card.querySelector('.swipe-word').lang = w.lang;
     card.querySelector('.swipe-word').classList.toggle('is-long', pair.en.length > 12);
-    card.querySelector('.revenge').hidden = !Meta.isRevenge(w.lang, pair.en);
-    card.setAttribute('aria-label', `Vad betyder ${pair.en}? Vänster: ${w.sides[0]}. Höger: ${w.sides[1]}.`);
+    card.querySelector('.swipe-word').classList.toggle('is-sentence', w.statements);
+    if (w.statements) card.querySelector('.swipe-q').textContent = 'Sant eller falskt?';
+    card.querySelector('.revenge').hidden = w.statements || !Meta.isRevenge(w.lang, pair.en);
+    card.setAttribute('aria-label', w.statements
+      ? `Sant eller falskt: ${pair.en}. Vänster: falskt. Höger: sant.`
+      : `Vad betyder ${pair.en}? Vänster: ${w.sides[0]}. Höger: ${w.sides[1]}.`);
     deck.appendChild(card);
     requestAnimationFrame(() => card.classList.remove('is-entering'));
     card.addEventListener('pointerdown', onDown);
@@ -74,7 +90,7 @@
     if (!w || w.locked) return;
     if (!document.hidden && !drag) w.elapsed += now - w.last; // the clock waits while you hold the card
     w.last = now;
-    const frac = Math.max(0, 1 - w.elapsed / TURN_MS);
+    const frac = Math.max(0, 1 - w.elapsed / w.turnMs);
     const fill = w.card.querySelector('.timer-fill');
     fill.style.transform = `scaleX(${frac})`;
     fill.classList.toggle('is-low', frac < 0.3);
@@ -147,7 +163,7 @@
     w.answered++;
     const ok = side === w.correctSide;
     const card = w.card;
-    Meta.answer({ lang: w.lang, word: w.pair.en, ok, ms: w.elapsed });
+    if (!w.statements) Meta.answer({ lang: w.lang, word: w.pair.en, ok, ms: w.elapsed });
 
     // Fly off in the swipe direction, keeping the momentum of the flick.
     if (side !== 0) {
@@ -166,7 +182,7 @@
     if (ok) {
       const prevMult = G.multiplierFor(w.streak);
       const multiplier = G.multiplierFor(w.streak + 1);
-      const gained = G.pointsFor({ multiplier, timeLeftFraction: 1 - w.elapsed / TURN_MS, level: 1 });
+      const gained = G.pointsFor({ multiplier, timeLeftFraction: 1 - w.elapsed / w.turnMs, level: 1 });
       w.streak++;
       w.bestStreak = Math.max(w.bestStreak, w.streak);
       w.correct++;
@@ -182,10 +198,11 @@
     } else {
       w.streak = 0;
       w.lives--;
-      w.missed.push({ word: w.pair.en, note: w.pair.sv });
+      const why = w.pair.st?.why ? ` – ${w.pair.st.why}` : '';
+      w.missed.push({ word: w.pair.en, note: w.pair.sv + why });
       if (chosenEl) chosenEl.classList.add('is-wrong');
       rightEl.classList.add('is-right');
-      $('swipe-answer').textContent = `${w.pair.en} = ${w.pair.sv}`;
+      $('swipe-answer').textContent = w.statements ? `${w.pair.sv}${why}` : `${w.pair.en} = ${w.pair.sv}`;
       UI.popPoints($('swipe-pop'), side ? 'Fel' : 'Tiden ute', true);
       UI.sfx.wrong();
       UI.buzz([30, 40, 30]);
@@ -198,7 +215,7 @@
     setTimeout(() => {
       card.remove();
       if (w === run) next();
-    }, ok ? 420 : 1300);
+    }, ok ? 420 : w.statements ? 2600 : 1300);
   }
 
   function renderHud() {
@@ -236,6 +253,7 @@
         [avg.toFixed(1) + ' s', 'Snittid'],
       ],
       missed: g.missed,
+      ...(g.run || {}),
     });
   }
 

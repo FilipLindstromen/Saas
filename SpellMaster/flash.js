@@ -17,15 +17,12 @@
     stop();
     last = args;
     const { pairs, photos, lang, settings } = args;
-    const mixed = settings.mode === 'mix';
     const opts = { ...settings.training, repeatPairs: true, accelerate: true };
     const minTokens = settings.session ? settings.session * TOKENS_PER_MINUTE : null;
-    const tokens = mixed
-      ? P.buildMixedTokenStream(pairs, minTokens, opts)
-      : minTokens ? P.buildTimedTokenStream(pairs, minTokens, opts) : P.buildTokenStream(pairs, opts);
+    const tokens = minTokens ? P.buildTimedTokenStream(pairs, minTokens, opts) : P.buildTokenStream(pairs, opts);
     const wordColors = P.wordColors(pairs.length);
     f = {
-      pairs, photos, lang, mixed, tokens, settings,
+      pairs, photos, lang, tokens, settings,
       index: 0, playing: false, timer: 0, ctrl: null,
       colors: settings.colors,
       wordColors,
@@ -33,11 +30,9 @@
       speech: opts.speech,
       remaining: minTokens ? settings.session * 60000 : null,
       lastPairStart: null, pairCount: 0,
-      asked: 0, right: 0, quizLocked: false,
     };
     $('flash-done').hidden = true;
     $('flash-error').hidden = true;
-    $('flash-quiz').hidden = true;
     renderDock();
     UI.show('flash');
     f.clock = setInterval(clockTick, 250);
@@ -65,7 +60,7 @@
     const token = resolve();
     if (!token) return done();
     render(token);
-    if (!f.playing || token.type === 'quiz') return;
+    if (!f.playing) return;
     const ctrl = new AbortController();
     f.ctrl = ctrl;
     const pacing = new Promise((r) => { f.timer = setTimeout(r, P.durationMs(token, f.settings.wpm)); });
@@ -107,7 +102,6 @@
     f.index = 0;
     f.lastPairStart = null;
     f.pairCount = 0;
-    f.asked = f.right = 0;
     if (f.remaining !== null) f.remaining = f.settings.session * 60000;
     $('flash-done').hidden = true;
     play();
@@ -122,14 +116,10 @@
 
   function render(token) {
     const stage = $('flash-stage');
-    const isQuiz = token.type === 'quiz';
-    $('flash-quiz').hidden = !isQuiz;
-    $('flash-center').hidden = isQuiz;
     const pi = token.pairIndex;
     stage.style.background = f.colors === 'tint' && pi !== undefined ? P.mutedBackground(f.wordColors[pi]) : DARK;
-    setPhoto(f.settings.training.photos && !isQuiz ? f.photos[pi] : null);
+    setPhoto(f.settings.training.photos ? f.photos[pi] : null);
     renderProgress(token);
-    if (isQuiz) return renderQuiz(token);
 
     const word = $('flash-word');
     const hint = $('flash-hint');
@@ -154,22 +144,20 @@
 
   /** Count pairs and flash the finished pair's color as the next one starts. */
   function renderProgress(token) {
-    if (token.type !== 'quiz') {
-      const pairStart = f.index - token.wordIndexInPair;
-      if (pairStart !== f.lastPairStart) {
-        f.lastPairStart = pairStart;
-        if (token.repetition === 0 || token.repetition === undefined) {
-          f.pairCount++;
-          window.SpellMeta.seen({ lang: f.lang, word: f.pairs[token.pairIndex]?.en });
-        }
-        const prev = f.tokens[pairStart - 1];
-        if (f.settings.training.pairFlash && pairStart > 0 && prev && prev.type !== 'quiz' && !token.repetition) {
-          const o = $('flash-overlay');
-          o.style.background = identity(prev.pairIndex);
-          o.classList.remove('is-on');
-          void o.offsetWidth;
-          o.classList.add('is-on');
-        }
+    const pairStart = f.index - token.wordIndexInPair;
+    if (pairStart !== f.lastPairStart) {
+      f.lastPairStart = pairStart;
+      if (token.repetition === 0 || token.repetition === undefined) {
+        f.pairCount++;
+        window.SpellMeta.seen({ lang: f.lang, word: f.pairs[token.pairIndex]?.en });
+      }
+      const prev = f.tokens[pairStart - 1];
+      if (f.settings.training.pairFlash && pairStart > 0 && prev && !token.repetition) {
+        const o = $('flash-overlay');
+        o.style.background = identity(prev.pairIndex);
+        o.classList.remove('is-on');
+        void o.offsetWidth;
+        o.classList.add('is-on');
       }
     }
     const shown = Math.min(f.pairCount, f.pairs.length);
@@ -212,54 +200,6 @@
     if (f && document.body.dataset.screen === 'flash') { const t = f.tokens[f.index]; if (t && !t.type) fit(); }
   });
 
-  // ---------- Mix question ----------
-  function renderQuiz(token) {
-    const pair = f.pairs[token.pairIndex];
-    $('flash-quiz-word').textContent = pair.sv;
-    $('flash-quiz-word').style.color = f.colors === 'language' ? P.LANGUAGE_COLORS.sv : identity(token.pairIndex);
-    const others = P.shuffle(f.pairs.filter((p) => p.en.toLowerCase() !== pair.en.toLowerCase()));
-    const seen = new Set();
-    const wrong = others.filter((p) => { const k = p.en.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
-    const options = P.shuffle([pair, ...wrong]);
-    f.quizOptions = options;
-    f.quizLocked = false;
-    const wrap = $('flash-quiz-options');
-    wrap.innerHTML = '';
-    wrap.dataset.count = options.length;
-    options.forEach((p, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'choice';
-      b.lang = f.lang;
-      b.innerHTML = `<span class="option-key">${i + 1}</span><span class="choice-text"></span>`;
-      b.lastChild.textContent = p.en;
-      b.onclick = () => answerQuiz(p, pair);
-      wrap.appendChild(b);
-    });
-  }
-
-  function answerQuiz(choice, pair) {
-    if (!f || f.quizLocked) return;
-    f.quizLocked = true;
-    f.asked++;
-    const ok = choice === pair;
-    window.SpellMeta.answer({ lang: f.lang, word: pair.en, ok });
-    if (ok) { f.right++; UI.sfx.correct(); UI.buzz(12); } else { UI.sfx.wrong(); UI.buzz([30, 40, 30]); }
-    [...$('flash-quiz-options').children].forEach((b, i) => {
-      b.disabled = true;
-      const p = f.quizOptions[i];
-      b.classList.add(p === pair ? 'is-right' : p === choice ? 'is-wrong' : 'is-dim');
-    });
-    const run = f;
-    setTimeout(() => {
-      if (f !== run) return;
-      f.index++;
-      f.playing = true;
-      renderDock();
-      schedule();
-    }, ok ? 900 : 1600);
-  }
-
   // ---------- Clock, end, errors ----------
   function clockTick() {
     if (!f) return;
@@ -282,12 +222,10 @@
     f.playing = false;
     clear();
     renderDock();
-    $('flash-quiz').hidden = true;
     UI.showResults({
       score: f.pairCount,
       practice: true,
-      stats: f.mixed ? [[f.pairCount, 'Ordpar lästa'], [f.right + ' / ' + f.asked, 'Rätt på frågorna']]
-        : [[f.settings.wpm, 'Ord / minut'], [f.pairs.length, 'Ordpar i listan']],
+      stats: [[f.settings.wpm, 'Ord / minut'], [f.pairs.length, 'Ordpar i listan']],
     });
   }
 
@@ -351,12 +289,7 @@
       if (e.key === '+' || e.key === 'ArrowUp') { e.preventDefault(); return setWpm(20); }
       if (e.key === '-' || e.key === 'ArrowDown') { e.preventDefault(); return setWpm(-20); }
       if (e.key === 'r' || e.key === 'R') return restart();
-      const n = Number(e.key);
-      if (!$('flash-quiz').hidden && f.quizOptions && n >= 1 && n <= f.quizOptions.length) {
-        $('flash-quiz-options').children[n - 1].click();
-      }
     },
   };
   window.SpellModes.flash = mode;
-  window.SpellModes.mix = mode;
 })();

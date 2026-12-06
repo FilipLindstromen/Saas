@@ -107,31 +107,6 @@
     return tokens;
   }
 
-  /** Mix: a multiple-choice question after every three pairs (and after a shorter last batch). */
-  function buildMixedTokenStream(pairs, minTokens = null, options = {}) {
-    if (pairs.length < 2) return [];
-    const stream = [];
-    let pending = [];
-    let flashTokens = 0;
-    const addQuestion = () => {
-      const pair = pending[Math.floor(Math.random() * pending.length)];
-      stream.push({ type: 'quiz', pairIndex: pair.originalIndex });
-      pending = [];
-    };
-    do {
-      const lap = minTokens == null ? pairs : shuffle(pairs);
-      for (const pair of lap) {
-        const tokens = buildTokenStream([pair], options);
-        stream.push(...tokens);
-        flashTokens += tokens.length;
-        pending.push(pair);
-        if (pending.length === 3) addQuestion();
-      }
-    } while (minTokens != null && flashTokens < minTokens);
-    if (pending.length) addQuestion();
-    return stream;
-  }
-
   /** How long a word stays up: longer words, language switches and pair ends get more time. */
   function durationMs(token, wpm) {
     if (token.type === 'gap') return token.durationMs;
@@ -228,7 +203,7 @@
   }
 
   const api = {
-    shuffle, parseOwnList, toPairs, chunkWords, buildTokenStream, buildTimedTokenStream, buildMixedTokenStream,
+    shuffle, parseOwnList, toPairs, chunkWords, buildTokenStream, buildTimedTokenStream,
     durationMs, splitAtOrp, LANGUAGE_COLORS, wordColors, rainbowColors, mutedBackground,
     uniqueTranslations, bentoPoints, createBentoRound, advanceBento,
   };

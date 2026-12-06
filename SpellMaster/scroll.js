@@ -9,6 +9,8 @@
  *  - A miss puts the word back into the feed a few cards later, as a new
  *    card and a new question, so you meet it again before the end.
  *  - After every three words a milestone card shows how far you've come.
+ * Plugga text passes `facts` instead of pairs: fact blocks take the place of
+ * new words and each fact's own question is the gate.
  */
 (function () {
   const UI = window.SpellUI;
@@ -19,22 +21,28 @@
   const BATCH = 3;
   const DWELL_MS = 1200; // time a new word must stay on screen
   const lower = (t) => t.toLocaleLowerCase();
+  const keyOf = (p) => p.key || p.en;
+  const rightOf = (p) => (p.fact ? p.fact.answer : p.sv);
+  /** Facts need longer to read than a word: about 120 ms a word, 1.5–5 s. */
+  const dwellFor = (p) => (p.fact ? Math.min(5000, 1500 + p.fact.text.split(/\s+/).length * 120) : DWELL_MS);
 
   let F = null;
   let observer = null;
   let toastTimer = 0;
 
-  function start({ pairs, lang }) {
+  function start({ pairs, lang, facts, run }) {
     stop();
     const words = [];
     const seen = new Set();
-    for (const p of pairs) {
+    if (facts) pairs = facts.slice(0, 15).map((fact, i) => ({ en: fact.title, sv: fact.text, fact, key: 'fact' + i }));
+    for (const p of facts ? [] : pairs) {
       if (seen.has(lower(p.en)) || seen.has('sv:' + lower(p.sv))) continue;
       seen.add(lower(p.en));
       seen.add('sv:' + lower(p.sv));
       words.push(p);
       if (words.length === WORDS) break;
     }
+    if (facts) words.push(...pairs);
     const queue = [];
     for (let i = 0; i < words.length; i += BATCH) {
       const batch = words.slice(i, i + BATCH);
@@ -44,7 +52,7 @@
     }
     queue[queue.length - 1] = { type: 'done' };
     F = {
-      lang, pairs, words, queue, rendered: 0, cards: [], active: 0, enteredAt: performance.now(),
+      lang, pairs, words, queue, run, facts: Boolean(facts), rendered: 0, cards: [], active: 0, enteredAt: performance.now(),
       learned: new Set(), firstTry: 0, retries: 0, answered: 0, missed: [], started: performance.now(), bouncing: false,
     };
     const feed = $('feed');
@@ -79,7 +87,40 @@
     el.className = 'feed-card is-' + item.type;
     el.dataset.index = index;
     const { pair } = item;
-    if (item.type === 'intro') {
+    if (item.type === 'intro' && pair.fact) {
+      el.classList.add('is-fact');
+      el.innerHTML = `
+        <span class="feed-tag"></span>
+        <h3 class="feed-fact-title" lang="${F.lang}"></h3>
+        <p class="feed-fact-text" lang="${F.lang}"></p>
+        <button class="feed-speak" type="button" aria-label="Lyssna">🔊</button>
+        <div class="feed-next" aria-hidden="true"><span class="feed-dwell"><i></i></span><span class="feed-next-text">Läs faktan…</span></div>`;
+      el.querySelector('.feed-tag').textContent = item.again ? '↺ En gång till' : '✦ Faktablock';
+      el.querySelector('.feed-fact-title').textContent = pair.fact.title;
+      el.querySelector('.feed-fact-text').textContent = pair.fact.text;
+      el.querySelector('.feed-speak').onclick = () => UI.speak(pair.fact.text, F.lang);
+      el.style.setProperty('--dwell', dwellFor(pair) + 'ms');
+      el.setAttribute('aria-label', `Faktablock: ${pair.fact.title}. ${pair.fact.text}`);
+    } else if (item.type === 'recall' && pair.fact) {
+      item.options = P.shuffle([pair.fact.answer, pair.fact.wrong]);
+      el.innerHTML = `
+        <span class="feed-tag">${item.retry ? '↺ Revansch' : '? Minns du?'}</span>
+        <p class="feed-question" lang="${F.lang}"></p>
+        <div class="feed-options"></div>
+        <p class="feed-gate" role="status">🔒 Svara för att låsa upp nästa faktablock</p>`;
+      el.querySelector('.feed-question').textContent = pair.fact.question;
+      const wrap = el.querySelector('.feed-options');
+      item.options.forEach((text, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice feed-option';
+        b.lang = F.lang;
+        b.innerHTML = `<span class="option-key">${i + 1}</span><span class="choice-text"></span>`;
+        b.lastChild.textContent = text;
+        b.onclick = () => answer(item, text);
+        wrap.appendChild(b);
+      });
+    } else if (item.type === 'intro') {
       el.innerHTML = `
         <span class="feed-tag"></span>
         <div class="feed-word" lang="${F.lang}"></div>
@@ -126,14 +167,15 @@
       el.querySelector('.feed-ring').style.setProperty('--pct', pct);
       el.querySelector('.feed-ring span').textContent = `${item.upTo}/${F.words.length}`;
       el.querySelector('.feed-ring').setAttribute('aria-label', `${item.upTo} av ${F.words.length} ord`);
-      el.querySelector('.feed-title').textContent = item.upTo === BATCH ? 'Bra start! Tre ord i bagaget.' : `${item.upTo} ord avklarade!`;
+      const unit = F.facts ? 'faktablock' : 'ord';
+      el.querySelector('.feed-title').textContent = item.upTo === BATCH ? `Bra start! Tre ${unit} i bagaget.` : `${item.upTo} ${unit} avklarade!`;
       const list = el.querySelector('.feed-list');
       for (const p of done.slice(-BATCH)) {
         const li = document.createElement('li');
         li.innerHTML = '<b></b><span></span>';
         li.firstChild.textContent = p.en;
         li.firstChild.lang = F.lang;
-        li.lastChild.textContent = p.sv;
+        li.lastChild.textContent = p.fact ? p.fact.answer : p.sv;
         list.appendChild(li);
       }
     } else {
@@ -143,7 +185,9 @@
         <h3 class="feed-title">Flödet är klart!</h3>
         <p class="feed-ask"></p>
         <button class="btn btn-primary feed-finish" type="button">Se resultat</button>`;
-      el.querySelector('.feed-ask').textContent = `Du har gått igenom ${F.words.length} ord. Missade ord kommer först nästa gång.`;
+      el.querySelector('.feed-ask').textContent = F.facts
+        ? `Du har gått igenom ${F.words.length} faktablock ur texten.`
+        : `Du har gått igenom ${F.words.length} ord. Missade ord kommer först nästa gång.`;
       el.querySelector('.feed-finish').onclick = finish;
     }
     return el;
@@ -153,27 +197,30 @@
   function answer(item, sv) {
     if (item.answered) return;
     item.answered = true;
-    const ok = sv === item.pair.sv;
+    const right = rightOf(item.pair);
+    const ok = sv === right;
     F.answered++;
-    if (!item.retry) Meta.answer({ lang: F.lang, word: item.pair.en, ok });
+    if (!item.retry && !item.pair.fact) Meta.answer({ lang: F.lang, word: item.pair.en, ok });
     const el = item.el;
     el.querySelectorAll('.feed-option').forEach((b) => {
       b.disabled = true;
       const value = b.lastChild.textContent;
-      b.classList.add(value === item.pair.sv ? 'is-right' : value === sv ? 'is-wrong' : 'is-dim');
+      b.classList.add(value === right ? 'is-right' : value === sv ? 'is-wrong' : 'is-dim');
     });
     const gate = el.querySelector('.feed-gate');
     if (ok) {
-      F.learned.add(item.pair.en);
+      F.learned.add(keyOf(item.pair));
       if (!item.retry) F.firstTry++;
       gate.textContent = '↓ Rätt! Scrolla vidare';
       el.classList.add('is-correct');
       UI.sfx.correct();
       UI.buzz(12);
     } else {
-      F.missed.push({ word: item.pair.en, note: item.pair.sv });
+      F.missed.push(item.pair.fact ? { word: item.pair.fact.question, note: item.pair.fact.answer } : { word: item.pair.en, note: item.pair.sv });
       F.retries++;
-      gate.textContent = `${item.pair.en} = ${item.pair.sv}. Det kommer tillbaka strax ↓`;
+      gate.textContent = item.pair.fact
+        ? `Rätt svar: ${item.pair.fact.answer}. Faktan kommer tillbaka strax ↓`
+        : `${item.pair.en} = ${item.pair.sv}. Det kommer tillbaka strax ↓`;
       el.classList.add('is-wrong', 'shake');
       UI.sfx.wrong();
       UI.buzz([30, 40, 30]);
@@ -210,7 +257,7 @@
     item.el.classList.remove('is-nudged');
     void item.el.offsetWidth;
     item.el.classList.add('is-nudged');
-    toast('För snabbt! Ge ordet en sekund 👀');
+    toast(item.pair.fact ? 'För snabbt! Läs faktan först 👀' : 'För snabbt! Ge ordet en sekund 👀');
     UI.buzz([20, 30, 20]);
     setTimeout(() => {
       if (!F) return;
@@ -235,8 +282,8 @@
         el.classList.remove('is-reading');
         el.classList.add('is-ready');
         el.querySelector('.feed-next-text').textContent = '↓ Scrolla vidare';
-        Meta.seen({ lang: F.lang, word: item.pair.en });
-      }, DWELL_MS);
+        if (!item.pair.fact) Meta.seen({ lang: F.lang, word: item.pair.en });
+      }, dwellFor(item.pair));
     }
     renderProgress();
   }
@@ -256,7 +303,7 @@
     const total = F.words.length;
     const learned = F.learned.size;
     $('feed-fill').style.transform = `scaleX(${learned / total})`;
-    $('scroll-right').textContent = `${learned}/${total} ord`;
+    $('scroll-right').textContent = `${learned}/${total} ${F.facts ? 'fakta' : 'ord'}`;
     $('scroll-progress').textContent = F.queue[F.active]?.type === 'recall' ? 'Minns du?' : '';
   }
 
@@ -284,15 +331,16 @@
     const seconds = Math.round((performance.now() - g.started) / 1000);
     UI.showResults({
       score: g.learned.size,
-      scoreLabel: 'Ord lärda',
+      scoreLabel: g.facts ? 'Faktablock klara' : 'Ord lärda',
       title: g.learned.size === g.words.length ? 'Flödet klart!' : 'Bra scrollat!',
-      message: 'Orden du missade kommer först nästa gång – så fastnar de.',
+      message: g.facts ? 'Gå igenom flödet igen tills du kan alla faktablock.' : 'Orden du missade kommer först nästa gång – så fastnar de.',
       stats: [
         [g.firstTry, 'Rätt direkt'],
         [g.retries, 'Repeterade'],
         [`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, 'Tid'],
       ],
       missed: g.missed,
+      ...(g.run || {}),
     });
   }
 

@@ -1,10 +1,10 @@
 {
-  "name": "spell-master",
+  "name": "skrollskola",
   "private": true,
   "version": "1.0.0",
-  "description": "Swedish spelling game",
+  "description": "SkrollSkola – bite-sized learning by scrolling, swiping and tapping",
   "scripts": {
     "dev": "node server.cjs",
-    "test": "node game.test.cjs && node progress.test.cjs"
+    "test": "node game.test.cjs && node progress.test.cjs && node texts.test.cjs && node importers.test.cjs && node api/study.test.mjs && node api/webpage.test.mjs"
   }
 }

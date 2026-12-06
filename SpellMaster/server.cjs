@@ -5,7 +5,7 @@ const path = require('path');
 const root = __dirname;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
-// PEXELS_API_KEY / ELEVENLABS_API_KEY can live in the repo's root .env for local testing.
+// PEXELS_API_KEY / ELEVENLABS_API_KEY / OPENAI_API_KEY can live in the repo's root .env for local testing.
 try {
   for (const line of fs.readFileSync(path.join(root, '..', '.env'), 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"\r\n]*)"?\s*$/);
@@ -17,6 +17,8 @@ const api = {
   '/api/glosor': import('./api/glosor.mjs'),
   '/api/pexels': import('./api/pexels.mjs'),
   '/api/speech': import('./api/speech.mjs'),
+  '/api/study': import('./api/study.mjs'),
+  '/api/webpage': import('./api/webpage.mjs'),
 };
 
 http.createServer(async (req, res) => {

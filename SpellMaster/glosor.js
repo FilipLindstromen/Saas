@@ -31,7 +31,7 @@
     try {
       const response = await fetch(`api/glosor?url=${encodeURIComponent(source)}`, { signal: controller.signal });
       if (!(response.headers.get('content-type') || '').includes('application/json')) {
-        throw new Error('Import kräver Spell Master-servern. Använd appen på Vercel.');
+        throw new Error('Import kräver SkrollSkola-servern. Använd appen på Vercel.');
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Kunde inte hämta övningen.');

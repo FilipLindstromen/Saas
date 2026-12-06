@@ -34,4 +34,4 @@ window.SpellUI.settings.mode='flash';
 window.SpellUI.showResults({score:10,practice:true,stats:[[300,'Ord / minut']]});
 assert.equal($('score-label').textContent,'Ordpar lästa');assert.equal($('new-best').hidden,true);
 $('home-btn').onclick();$('title-back').onclick();assert.equal(active(),'title-screen');
-console.log('Spell Master title, six mode choices, records, review and practice results passed.');
+console.log('SkrollSkola title, six mode choices, records, review and practice results passed.');

@@ -1,4 +1,4 @@
-/* Spell Master — progression, hub, collections, new modes and shop themes.
+/* SkrollSkola — progression, hub, collections, new modes and shop themes.
    Loaded after style.css and uses the Word Arcade tokens defined there. */
 
 /* ---------- Player chip (start screen, top right) ---------- */
@@ -567,3 +567,31 @@ html[data-theme=space] .option, html[data-theme=space] .choice { background: #19
 .meta-screen .shop-swatch { height: clamp(40px, 7dvh, 64px); margin-bottom: 4px; }
 .meta-screen .shop-item small { font-size: 11px; }
 .meta-screen .shop-buy { margin-top: 4px; }
+
+/* ---------- Scrolla vidare (scrollnext.js): the feed-style step to the next question ---------- */
+.screen[data-scroll-next] { position: relative; }
+.screen.is-sliding { overflow: clip; }
+.scroll-next {
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 30;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 22px 12px 16px; border: 0; border-radius: 999px;
+  background: var(--accent); color: #fff; box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent);
+  font: 800 calc(15px * var(--scale)) / 1 var(--font-round); letter-spacing: .01em; cursor: pointer;
+  opacity: 0; pointer-events: none; transform: translate(-50%, 24px);
+  transition: opacity .25s var(--ease), transform .35s var(--spring);
+}
+.scroll-next.is-on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.scroll-next-arrow {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: rgba(255, 255, 255, .22); font-size: 16px;
+}
+.scroll-next.is-on .scroll-next-arrow { animation: scroll-next-hop 1.3s var(--ease) infinite .3s; }
+@keyframes scroll-next-hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(5px); } }
+.screen.is-scroll-ready .hint { visibility: hidden; }
+.screen.is-scroll-ready .powerups { opacity: .35; transition: opacity .2s; }
+.screen.is-scroll-ready .play-area,
+.screen.is-scroll-ready .build-area { touch-action: none; cursor: ns-resize; }
+@media (prefers-reduced-motion: reduce) {
+  .scroll-next, .scroll-next.is-on { transition: opacity .2s; }
+  .scroll-next.is-on .scroll-next-arrow { animation: none; }
+}

@@ -138,7 +138,8 @@
     }
     renderBoard();
     const run = d;
-    setTimeout(() => { if (d === run) nextTurn(); }, ok ? 1000 : 1800);
+    if (d.turn + 1 >= d.queue.length) setTimeout(() => { if (d === run) nextTurn(); }, ok ? 1000 : 1800);
+    else UI.scrollNext('duel', () => { if (d === run) nextTurn(); }, { label: 'Scrolla – nästa spelare' });
   }
 
   function renderBoard() {

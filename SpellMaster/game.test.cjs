@@ -78,8 +78,6 @@ assert.deepStrictEqual(stream.map((t) => t.text), ['hus', 'house', 'bil', 'car']
 assert.ok(stream[1].isLangSwitch && stream[1].isPairEnd);
 assert.deepStrictEqual(P.buildTokenStream(pairs.slice(0, 1), { swedishFirst: false }).map((t) => t.lang), ['en', 'sv']);
 assert.strictEqual(P.buildTokenStream(pairs.slice(0, 1), { repeatPairs: true }).length, 20);
-const mixed = P.buildMixedTokenStream(pairs);
-assert.strictEqual(mixed.filter((t) => t.type === 'quiz').length, 1);
 assert.ok(P.buildTimedTokenStream(pairs, 50).length >= 50);
 assert.deepStrictEqual(P.splitAtOrp('house'), { pre: 'h', focus: 'o', post: 'use' });
 assert.strictEqual(P.splitAtOrp('¿qué').focus, 'q');
@@ -95,4 +93,4 @@ assert.notStrictEqual(after.target, round.target);
 assert.strictEqual(P.uniqueTranslations(P.toPairs([['house', 'hus'], ['House', 'villa']])).length, 1);
 assert.strictEqual(P.mutedBackground('#ffffff').length, 7);
 
-console.log('Spell Master tests passed');
+console.log('SkrollSkola tests passed');

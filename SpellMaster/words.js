@@ -1,5 +1,5 @@
 /*
- * Word banks for Spell Master.
+ * Word banks for SkrollSkola.
  * Each entry marks the tricky part in braces: the first option is correct,
  * the others are common misspellings. Every wrong option must NOT form
  * another real word (e.g. "ba{ll|l}" is avoided because "bal" is a word).

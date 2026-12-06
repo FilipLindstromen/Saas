@@ -15,9 +15,9 @@
   let raf = 0;
   let power = null;
 
-  function start({ pairs, lang, settings }) {
+  function start({ pairs, lang, settings, count = 0 }) {
     t = {
-      lang, queue: pairs, index: -1, timer: settings.timer,
+      lang, queue: count ? pairs.slice(0, count) : pairs, index: -1, timer: settings.timer,
       score: 0, streak: 0, bestStreak: 0, lives: G.LIVES, correct: 0, answered: 0, missed: [],
       level: 1, locked: true, shield: false, frozenUntil: 0, hint: 0,
     };
@@ -179,7 +179,8 @@
     renderHud();
     UI.speak(cur.en, t.lang);
     const run = t;
-    setTimeout(() => { if (t === run) next(); }, delay);
+    if (t.lives <= 0 || t.index + 1 >= t.queue.length) setTimeout(() => { if (t === run) next(); }, delay);
+    else UI.scrollNext('type', () => { if (t === run) next(); });
   }
 
   function renderHud() {

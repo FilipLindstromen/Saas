@@ -1,6 +1,7 @@
 /*
  * Flerval (multiple choice, from LinguaFlash): a Swedish word, pick the right translation of four.
  * Also runs the daily challenge: 60 seconds, the same words for everyone, no power-ups.
+ * Plugga text passes `questions` ({ question, answer, wrong[3] }) instead of word pairs.
  */
 (function () {
   const UI = window.SpellUI;
@@ -13,12 +14,13 @@
   let raf = 0;
   let power = null;
 
-  function start({ pairs, lang, settings, ordered = false, daily = false }) {
-    const sessionMs = daily ? 60000 : settings.session ? settings.session * 60000 : null;
+  function start({ pairs, lang, settings, ordered = false, daily = false, count = 0, questions, run }) {
+    const sessionMs = daily || questions ? (daily ? 60000 : null) : settings.session && !count ? settings.session * 60000 : null;
+    if (questions) pairs = questions;
     q = {
-      pairs, lang, daily,
+      pairs, lang, daily, run, questions: Boolean(questions), bonusMs: questions ? 2 * BONUS_MS : BONUS_MS,
       // Ordered: the caller already put missed/due words first (or fixed the daily order).
-      queue: ordered ? pairs.map((_, i) => i) : P.shuffle(pairs.map((_, i) => i)),
+      queue: (ordered ? pairs.map((_, i) => i) : P.shuffle(pairs.map((_, i) => i))).slice(0, count || Infinity),
       pos: -1,
       score: 0, streak: 0, bestStreak: 0, correct: 0, answered: 0, missed: [], log: [],
       sessionMs, remaining: sessionMs,
@@ -26,6 +28,7 @@
     };
     $('quiz-card').classList.remove('is-hot');
     $('quiz-daily').hidden = !daily;
+    document.querySelector('#quiz-card .card-lang').textContent = questions ? '❓ Fråga om texten' : '🇸🇪 Svenska';
     power = power || window.SpellMeta.createPowerBar($('quiz-powerups'), {
       fifty: () => {
         if (!q || q.locked) return false;
@@ -67,6 +70,7 @@
     }
     const target = q.queue[q.pos];
     const pair = q.pairs[target];
+    if (q.questions) return nextQuestion(pair);
     // Wrong options never share the right translation.
     const others = P.shuffle(q.pairs.map((_, i) => i).filter((i) => i !== target && q.pairs[i].en.toLowerCase() !== pair.en.toLowerCase()));
     const seen = new Set([pair.en.toLowerCase()]);
@@ -91,6 +95,9 @@
     void card.offsetWidth;
     card.classList.add('enter');
     $('quiz-word').textContent = pair.sv;
+    $('quiz-word').lang = 'sv';
+    $('quiz-word').classList.remove('is-question');
+    $('quiz-options').classList.remove('is-text');
     $('quiz-word').classList.toggle('is-long', pair.sv.length > 14);
 
     const wrap = $('quiz-options');
@@ -111,6 +118,42 @@
     renderHud();
   }
 
+  /** A question about a text: option 0 is the right answer. */
+  function nextQuestion(item) {
+    q.item = item;
+    q.optionTexts = [item.answer, ...item.wrong];
+    q.target = 0;
+    q.options = P.shuffle([0, 1, 2, 3]);
+    q.elapsed = 0;
+    q.frozenUntil = 0;
+    q.locked = false;
+    $('quiz-revenge').hidden = true;
+    power.lock(false);
+    const card = $('quiz-card');
+    card.classList.remove('is-correct', 'is-wrong', 'shake', 'enter');
+    void card.offsetWidth;
+    card.classList.add('enter');
+    $('quiz-word').textContent = item.question;
+    $('quiz-word').lang = q.lang;
+    $('quiz-word').classList.add('is-long', 'is-question');
+    const wrap = $('quiz-options');
+    wrap.innerHTML = '';
+    wrap.dataset.count = 4;
+    wrap.classList.add('is-text');
+    q.options.forEach((index, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'choice is-long';
+      b.lang = q.lang;
+      b.dataset.index = index;
+      b.innerHTML = `<span class="option-key">${i + 1}</span><span class="choice-text"></span>`;
+      b.lastChild.textContent = q.optionTexts[index];
+      b.onclick = () => answer(index);
+      wrap.appendChild(b);
+    });
+    renderHud();
+  }
+
   function tick(now) {
     if (!q) return;
     const dt = document.hidden ? 0 : now - q.last;
@@ -123,7 +166,7 @@
       $('quiz-clock').textContent = clock(q.remaining);
       if (q.remaining <= 0 && !q.locked) return finish();
     }
-    const frac = Math.max(0, 1 - q.elapsed / BONUS_MS);
+    const frac = Math.max(0, 1 - q.elapsed / q.bonusMs);
     const fill = $('quiz-timer');
     fill.style.transform = `scaleX(${frac})`;
     fill.classList.toggle('is-low', frac < 0.3);
@@ -140,10 +183,10 @@
     q.locked = true;
     q.answered++;
     power.lock(true);
-    const pair = q.pairs[q.target];
+    const pair = q.questions ? { en: q.item.question, sv: q.item.answer } : q.pairs[q.target];
     const ok = index === q.target;
     q.log.push(ok);
-    window.SpellMeta.answer({ lang: q.lang, word: pair.en, ok, ms: q.elapsed });
+    if (!q.questions) window.SpellMeta.answer({ lang: q.lang, word: pair.en, ok, ms: q.elapsed });
     const shielded = !ok && q.shield;
     if (shielded) { q.shield = false; $('quiz-shield').hidden = true; }
     document.querySelectorAll('#quiz-options .choice').forEach((b) => {
@@ -157,7 +200,7 @@
     if (ok) {
       const prevMult = G.multiplierFor(q.streak);
       const multiplier = G.multiplierFor(q.streak + 1);
-      const gained = G.pointsFor({ multiplier, timeLeftFraction: 1 - q.elapsed / BONUS_MS, level: 1 });
+      const gained = G.pointsFor({ multiplier, timeLeftFraction: 1 - q.elapsed / q.bonusMs, level: 1 });
       q.streak++;
       q.bestStreak = Math.max(q.bestStreak, q.streak);
       q.correct++;
@@ -179,10 +222,13 @@
     }
     renderHud();
     const game = q;
-    setTimeout(() => {
+    const go = () => {
       if (q !== game) return;
       if (q.sessionMs && q.remaining <= 0) finish(); else next();
-    }, ok ? 800 : 1600);
+    };
+    // The clock ran out or this was the last question: no next card to scroll to.
+    if ((q.sessionMs && q.remaining <= 0) || (!q.sessionMs && q.pos + 1 >= q.queue.length)) setTimeout(go, ok ? 800 : 1600);
+    else UI.scrollNext('quiz', go);
   }
 
   function renderHud() {
@@ -209,6 +255,7 @@
       ],
       missed: g.missed,
       daily: g.daily ? { log: g.log, correct: g.correct, answered: g.answered, lang: g.lang } : null,
+      ...(g.run || {}),
     });
   }
 
